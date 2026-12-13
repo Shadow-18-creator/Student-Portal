@@ -1,17 +1,39 @@
 import { useState } from "react";
-import { isFirebaseConfigured, signInWithMicrosoft } from "../firebase.js";
+import {
+  isFirebaseConfigured,
+  registerWithEmail,
+  signInWithEmail,
+} from "../firebase.js";
 
 export default function AuthGate() {
-  const [demoEmail, setDemoEmail] = useState("aarav.mehta@college.edu");
+  const [mode, setMode] = useState("signin"); // "signin" | "signup"
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleGoogleLogin(e) {
-    if (e) e.preventDefault();
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (loading) return;
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setError("Please enter both your College Email ID and password.");
+      return;
+    }
+    if (mode === "signup" && password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
     setError("");
     setLoading(true);
     try {
-      await signInWithMicrosoft(demoEmail);
+      if (mode === "signup") {
+        await registerWithEmail(trimmedEmail, password);
+      } else {
+        await signInWithEmail(trimmedEmail, password);
+      }
     } catch (err) {
       const code = err?.code || "";
       if (
@@ -19,12 +41,16 @@ export default function AuthGate() {
         code === "auth/operation-not-allowed"
       ) {
         setError(
-          "Firebase Authentication / Microsoft provider is not enabled yet. In Firebase Console -> Authentication, click Get Started, enable Microsoft, and add this domain to Authorized domains."
+          "Email/Password sign-in is not enabled yet. In Firebase Console -> Authentication -> Sign-in method, enable Email/Password and click Save."
         );
+      } else if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+        setError("Invalid email or password. If this is your first time, switch to Create Account.");
+      } else if (code === "auth/email-already-in-use") {
+        setError("An account with this email already exists. Switch to Sign In.");
+      } else if (code === "auth/weak-password") {
+        setError("Password should be at least 6 characters.");
       } else {
-        setError(
-          err?.message || "Microsoft Outlook sign-in failed. Please try again."
-        );
+        setError(err?.message || "Authentication failed. Please try again.");
       }
     } finally {
       setLoading(false);
@@ -42,8 +68,8 @@ export default function AuthGate() {
             Student Portal
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Sign in with your College Outlook Email ID to raise queries, track tickets,
-            or access department administration.
+            Sign in with your College Outlook Email ID to raise queries, track
+            tickets, or manage departments.
           </p>
         </div>
 
@@ -52,34 +78,85 @@ export default function AuthGate() {
             <div className="mb-4 rounded-xl border border-amber-200/80 bg-amber-50/80 p-3 text-xs text-amber-900">
               <p className="font-semibold">Local Demo Auth Mode</p>
               <p className="mt-0.5 text-amber-800">
-                Add your <span className="font-mono">VITE_FIREBASE_*</span> keys
-                to <span className="font-mono">.env</span> (see{" "}
-                <span className="font-mono">.env.example</span>) to enable live
-                Firebase Microsoft / Outlook Sign-In &amp; Firestore sync.
+                Firebase env vars are not set; signing in uses local demo mode.
               </p>
             </div>
           )}
 
-          <form onSubmit={handleGoogleLogin} className="space-y-4">
-            {!isFirebaseConfigured && (
-              <div>
-                <label
-                  htmlFor="demo-google-email"
-                  className="mb-1.5 block text-xs font-medium text-slate-700"
-                >
-                  College Outlook Email ID (Demo Sign-In)
-                </label>
-                <input
-                  id="demo-google-email"
-                  type="email"
-                  required
-                  value={demoEmail}
-                  onChange={(e) => setDemoEmail(e.target.value)}
-                  placeholder="name@college.outlook.com"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-inner placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
-                />
-              </div>
-            )}
+          {/* Sign In / Create Account Switcher */}
+          <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl border border-slate-200/70 bg-slate-100/75 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signin");
+                setError("");
+              }}
+              className={`cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition ${
+                mode === "signin"
+                  ? "bg-white text-indigo-700 shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signup");
+                setError("");
+              }}
+              className={`cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition ${
+                mode === "signup"
+                  ? "bg-white text-indigo-700 shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <div>
+              <label
+                htmlFor="auth-email"
+                className="mb-1.5 block text-xs font-medium text-slate-700"
+              >
+                College Outlook Email ID <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError("");
+                }}
+                placeholder="name@college.outlook.com"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-inner placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="auth-password"
+                className="mb-1.5 block text-xs font-medium text-slate-700"
+              >
+                Password <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="auth-password"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError("");
+                }}
+                placeholder="Minimum 6 characters"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-inner placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
+              />
+            </div>
 
             {error && (
               <p
@@ -93,18 +170,15 @@ export default function AuthGate() {
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full cursor-pointer rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-600 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-50 text-xs font-bold text-indigo-600">
-                G
-              </span>
-              <span>
-                {loading
-                  ? "Signing in..."
-                  : isFirebaseConfigured
-                  ? "Continue with College Outlook"
-                  : "Continue with College Outlook (Demo)"}
-              </span>
+              {loading
+                ? mode === "signup"
+                  ? "Creating Account..."
+                  : "Signing In..."
+                : mode === "signup"
+                ? "Create Account & Continue"
+                : "Sign In"}
             </button>
           </form>
         </div>

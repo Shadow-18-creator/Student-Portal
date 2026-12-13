@@ -2,6 +2,8 @@ import { initializeApp } from "firebase/app";
 import {
   getAuth,
   OAuthProvider,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
@@ -112,6 +114,34 @@ export async function signInWithMicrosoft(demoEmailInput) {
   writeLocal(LOCAL_AUTH_KEY, demoUser);
   window.dispatchEvent(new Event("local-auth-change"));
   return demoUser;
+}
+
+
+export async function signInWithEmail(emailInput, password) {
+  const email = (emailInput || "").trim().toLowerCase();
+  if (isFirebaseConfigured && auth) {
+    const result = await signInWithEmailAndPassword(auth, email, password);
+    return result.user;
+  }
+  const uid = "local-" + email.replace(/[^a-z0-9]/g, "_");
+  const demoUser = {
+    uid,
+    email,
+    displayName: email.split("@")[0].replace(/[._]/g, " "),
+    photoURL: "",
+  };
+  writeLocal(LOCAL_AUTH_KEY, demoUser);
+  window.dispatchEvent(new Event("local-auth-change"));
+  return demoUser;
+}
+
+export async function registerWithEmail(emailInput, password) {
+  const email = (emailInput || "").trim().toLowerCase();
+  if (isFirebaseConfigured && auth) {
+    const result = await createUserWithEmailAndPassword(auth, email, password);
+    return result.user;
+  }
+  return signInWithEmail(email, password);
 }
 
 export async function signOutUser() {
