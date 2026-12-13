@@ -13,7 +13,19 @@ export default function AuthGate() {
     try {
       await signInWithMicrosoft(demoEmail);
     } catch (err) {
-      setError(err?.message || "Microsoft Outlook sign-in failed. Please try again.");
+      const code = err?.code || "";
+      if (
+        code === "auth/configuration-not-found" ||
+        code === "auth/operation-not-allowed"
+      ) {
+        setError(
+          "Firebase Authentication / Microsoft provider is not enabled yet. In Firebase Console -> Authentication, click Get Started, enable Microsoft, and add this domain to Authorized domains."
+        );
+      } else {
+        setError(
+          err?.message || "Microsoft Outlook sign-in failed. Please try again."
+        );
+      }
     } finally {
       setLoading(false);
     }
