@@ -1,0 +1,517 @@
+import { useEffect, useMemo, useState } from "react";
+import { DEPARTMENTS } from "../department.js";
+import {
+  createTicketInDb,
+  getUserProfile,
+  signOutUser,
+  subscribeAuth,
+  subscribeTickets,
+  toggleTicketVoteInDb,
+  updateTicketInDb,
+} from "./firebase.js";
+import CloudSky from "./components/CloudSky.jsx";
+import AuthGate from "./components/AuthGate.jsx";
+import ProfileSetup from "./components/ProfileSetup.jsx";
+import StudentPortal from "./components/StudentPortal.jsx";
+import DepartmentSection from "./components/DepartmentSection.jsx";
+import LeaderboardSection from "./components/LeaderboardSection.jsx";
+import AnalyticsSection from "./components/AnalyticsSection.jsx";
+
+const NOTIFS_KEY = "student_portal_notifications";
+
+function loadJson(key, fallback) {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved) return JSON.parse(saved);
+  } catch {
+    // Ignore storage errors
+  }
+  return fallback;
+}
+
+export default function App() {
+  const [authUser, setAuthUser] = useState(undefined); // undefined = loading, null = signed out
+  const [userProfile, setUserProfile] = useState(undefined); // undefined = loading, null = needs setup
+  const [tickets, setTickets] = useState([]);
+  const [notifications, setNotifications] = useState(() => {
+    const loaded = loadJson(NOTIFS_KEY, []);
+    return Array.isArray(loaded) ? loaded : [];
+  });
+  const [showNotifs, setShowNotifs] = useState(false);
+  const [activeTab, setActiveTab] = useState("STUDENT");
+  const [unlockedDepts, setUnlockedDepts] = useState({});
+
+  // Subscribe to Auth State
+  useEffect(() => {
+    return subscribeAuth(async (user) => {
+      setAuthUser(user || null);
+      if (!user) {
+        setUserProfile(null);
+        setUnlockedDepts({});
+        return;
+      }
+      setUserProfile(undefined);
+      try {
+        const profile = await getUserProfile(user.uid);
+        setUserProfile(profile || null);
+      } catch {
+        setUserProfile(null);
+      }
+    });
+  }, []);
+
+  // Subscribe to Tickets (Firestore or Local DB)
+  useEffect(() => {
+    return subscribeTickets((list) => {
+      setTickets(Array.isArray(list) ? list : []);
+    });
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(NOTIFS_KEY, JSON.stringify(notifications));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [notifications]);
+
+  const userVotes = useMemo(() => {
+    const map = {};
+    if (!authUser?.uid) return map;
+    for (const t of tickets) {
+      if (Array.isArray(t.votedBy) && t.votedBy.includes(authUser.uid)) {
+        map[t.id] = true;
+      }
+    }
+    return map;
+  }, [tickets, authUser?.uid]);
+
+  const myTicketIds = useMemo(() => {
+    if (!authUser?.uid) return [];
+    return tickets
+      .filter((t) => t.studentUid === authUser.uid)
+      .map((t) => t.id);
+  }, [tickets, authUser?.uid]);
+
+  const totalOpenTickets = tickets.filter((t) => t.status === "Open").length;
+  const unreadNotifCount = notifications.filter((n) => !n.read).length;
+  const departmentList = Object.values(DEPARTMENTS);
+
+  async function handleAddTicket(newTicket) {
+    const ticketWithTimeline = {
+      ...newTicket,
+      votedBy: [],
+      timeline: newTicket.timeline || [
+        {
+          action: `Ticket created & routed to ${newTicket.category}`,
+          at: newTicket.createdAt || new Date().toISOString(),
+        },
+      ],
+    };
+    await createTicketInDb(ticketWithTimeline);
+  }
+
+  async function handleUpvoteTicket(ticketId) {
+    if (!authUser?.uid) return;
+    const alreadyVoted = Boolean(userVotes[ticketId]);
+    await toggleTicketVoteInDb(ticketId, authUser.uid, alreadyVoted);
+  }
+
+  async function handleUpdateTicket(ticketId, updates) {
+    const existing = tickets.find((t) => t.id === ticketId);
+    if (!existing) return;
+
+    const nowIso = new Date().toISOString();
+    const isWatched =
+      existing.studentUid === authUser?.uid || Boolean(userVotes[ticketId]);
+
+    if (isWatched && updates.status && updates.status !== existing.status) {
+      setNotifications((prev) => [
+        {
+          id: `${ticketId}-${Date.now()}`,
+          ticketId,
+          message: `${ticketId} ("${existing.summary}") moved to ${updates.status}`,
+          at: nowIso,
+          read: false,
+        },
+        ...prev.slice(0, 19),
+      ]);
+    }
+
+    const actor = userProfile?.name ? ` (${userProfile.name})` : "";
+    const events = [
+      ...(existing.timeline || [
+        { action: "Ticket created", at: existing.createdAt },
+      ]),
+    ];
+    if (updates.status && updates.status !== existing.status) {
+      events.push({
+        action: `Status changed to ${updates.status}${actor}`,
+        at: nowIso,
+      });
+    }
+    if (updates.severity && updates.severity !== existing.severity) {
+      events.push({
+        action: `Severity updated to ${updates.severity}${actor}`,
+        at: nowIso,
+      });
+    }
+    if (updates.category && updates.category !== existing.category) {
+      events.push({
+        action: `Re-routed from ${existing.category} to ${updates.category}${actor}`,
+        at: nowIso,
+      });
+    }
+    if (updates.remark && updates.remark !== existing.remark) {
+      events.push({ action: `Official remark added${actor}`, at: nowIso });
+    }
+    if (
+      typeof updates.rating === "number" &&
+      updates.rating !== existing.rating
+    ) {
+      events.push({
+        action: `Student rated resolution ${updates.rating}/5 ★`,
+        at: nowIso,
+      });
+    }
+
+    await updateTicketInDb(ticketId, { ...updates, timeline: events });
+  }
+
+  function handleUnlockDept(deptKey) {
+    setUnlockedDepts((prev) => ({ ...prev, [deptKey]: true }));
+  }
+
+  function handleLockDept(deptKey) {
+    setUnlockedDepts((prev) => {
+      const next = { ...prev };
+      delete next[deptKey];
+      return next;
+    });
+  }
+
+  function handleMarkAllRead() {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  }
+
+  async function handleSignOut() {
+    setUnlockedDepts({});
+    setActiveTab("STUDENT");
+    await signOutUser();
+  }
+
+  const backgroundLayer = (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+    >
+      <CloudSky
+        background="#8AB8EE"
+        baseColor="#E3EFFB"
+        accentColor="#FFFFFF"
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          minWidth: 0,
+          minHeight: 0,
+        }}
+      />
+      <div className="absolute inset-0 bg-white/20" />
+    </div>
+  );
+
+  // 1. Auth Loading
+  if (authUser === undefined || (authUser && userProfile === undefined)) {
+    return (
+      <div className="relative min-h-screen text-slate-800">
+        {backgroundLayer}
+        <div className="relative z-10 flex min-h-screen items-center justify-center">
+          <div className="rounded-2xl border border-slate-200/80 bg-white/90 px-6 py-4 text-sm font-medium text-slate-700 shadow-lg backdrop-blur-md">
+            Loading Student Portal...
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 2. Not Signed In -> Google Login
+  if (!authUser) {
+    return (
+      <div className="relative min-h-screen text-slate-800">
+        {backgroundLayer}
+        <div className="relative z-10">
+          <AuthGate />
+        </div>
+      </div>
+    );
+  }
+
+  // 3. First-Time User -> Profile Setup
+  if (!userProfile) {
+    return (
+      <div className="relative min-h-screen text-slate-800">
+        {backgroundLayer}
+        <div className="relative z-10">
+          <ProfileSetup
+            authUser={authUser}
+            onProfileSaved={(profile) => setUserProfile(profile)}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // 4. Authenticated Portal
+  return (
+    <div className="relative min-h-screen text-slate-800">
+      {backgroundLayer}
+
+      <div className="relative z-10 min-h-screen">
+        <header className="sticky top-0 z-20 border-b border-white/60 bg-white/80 shadow-[0_2px_16px_-6px_rgba(15,23,42,0.10)] backdrop-blur-md">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            {/* Top Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-sky-500 text-sm font-bold text-white shadow-sm shadow-indigo-500/20 ring-1 ring-white/40">
+                  SP
+                </div>
+                <div>
+                  <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+                    Student Portal
+                  </h1>
+                  <p className="text-xs text-slate-500">
+                    Query Raising &amp; Department Segregation
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {/* Logged-In Profile Pill + Sign Out */}
+                <div className="flex items-center gap-2 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1 text-xs shadow-2xs">
+                  <span className="font-semibold text-slate-800">
+                    {userProfile.name}
+                  </span>
+                  <span className="hidden text-slate-400 sm:inline">
+                    · {userProfile.rollNumber}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="ml-1 cursor-pointer rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 transition hover:bg-rose-50 hover:text-rose-700"
+                  >
+                    Sign Out
+                  </button>
+                </div>
+
+                {/* Notification Bell */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowNotifs((v) => !v)}
+                    aria-label="Toggle notifications"
+                    className="relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-white"
+                  >
+                    <span>🔔</span>
+                    {unreadNotifCount > 0 && (
+                      <span
+                        data-testid="notif-badge"
+                        className="rounded-full bg-indigo-500 px-1.5 py-0.5 text-[10px] font-bold text-white"
+                      >
+                        {unreadNotifCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {showNotifs && (
+                    <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl sm:w-80">
+                      <div className="mb-2 flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-900">
+                          Status Updates
+                        </span>
+                        {notifications.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={handleMarkAllRead}
+                            className="cursor-pointer text-[11px] font-medium text-indigo-600 hover:underline"
+                          >
+                            Mark all read
+                          </button>
+                        )}
+                      </div>
+                      {notifications.length === 0 ? (
+                        <p className="py-4 text-center text-xs text-slate-400">
+                          No status updates yet for your submitted or upvoted
+                          tickets.
+                        </p>
+                      ) : (
+                        <ul className="max-h-56 space-y-2 overflow-y-auto">
+                          {notifications.map((n) => (
+                            <li
+                              key={n.id}
+                              className={`rounded-xl border px-3 py-2 text-xs ${
+                                n.read
+                                  ? "border-slate-100 bg-slate-50/70 text-slate-500"
+                                  : "border-indigo-100 bg-indigo-50/70 text-slate-800"
+                              }`}
+                            >
+                              <p className="font-medium">{n.message}</p>
+                              <p className="mt-0.5 text-[10px] text-slate-400">
+                                {new Date(n.at).toLocaleTimeString()}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 rounded-full border border-rose-200/80 bg-rose-50/85 px-3.5 py-1.5 text-xs font-medium text-rose-700 shadow-2xs">
+                  <span className="h-2 w-2 rounded-full bg-rose-400" />
+                  <span>Open Tickets</span>
+                  <span
+                    data-testid="total-open-badge"
+                    className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-rose-700 shadow-2xs ring-1 ring-rose-200/70"
+                  >
+                    {totalOpenTickets}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Navigation Tabs */}
+            <nav aria-label="Portal sections" className="pb-3">
+              <div className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/70 bg-slate-100/75 p-1.5 shadow-inner">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("STUDENT")}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-all ${
+                    activeTab === "STUDENT"
+                      ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/80"
+                      : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+                  }`}
+                >
+                  <span>Student Portal</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                      activeTab === "STUDENT"
+                        ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/60"
+                        : "bg-slate-200/80 text-slate-600"
+                    }`}
+                  >
+                    {totalOpenTickets}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("LEADERBOARD")}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all ${
+                    activeTab === "LEADERBOARD"
+                      ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/80"
+                      : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+                  }`}
+                >
+                  <span>🏆</span>
+                  <span>Leaderboard</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("ANALYTICS")}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all ${
+                    activeTab === "ANALYTICS"
+                      ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/80"
+                      : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+                  }`}
+                >
+                  <span>📊</span>
+                  <span>Analytics</span>
+                </button>
+
+                {departmentList.map((dept) => {
+                  const isUnlocked = Boolean(unlockedDepts[dept.key]);
+                  const isActive = activeTab === dept.key;
+                  const deptOpenCount =
+                    dept.key === "DEAN"
+                      ? totalOpenTickets
+                      : tickets.filter(
+                          (t) => t.category === dept.key && t.status === "Open"
+                        ).length;
+
+                  return (
+                    <button
+                      key={dept.key}
+                      type="button"
+                      onClick={() => setActiveTab(dept.key)}
+                      className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all ${
+                        isActive
+                          ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/80"
+                          : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+                      }`}
+                    >
+                      <span aria-label={isUnlocked ? "Unlocked" : "Locked"}>
+                        {isUnlocked ? "🔓" : "🔒"}
+                      </span>
+                      <span>{dept.key}</span>
+                      {deptOpenCount > 0 && (
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                            isActive
+                              ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200/70"
+                              : "bg-rose-50/90 text-rose-600"
+                          }`}
+                        >
+                          {deptOpenCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
+          {activeTab === "STUDENT" ? (
+            <StudentPortal
+              authUser={authUser}
+              userProfile={userProfile}
+              tickets={tickets}
+              userVotes={userVotes}
+              myTicketIds={myTicketIds}
+              onAddTicket={handleAddTicket}
+              onUpvoteTicket={handleUpvoteTicket}
+              onRateTicket={(id, rating) => handleUpdateTicket(id, { rating })}
+            />
+          ) : activeTab === "LEADERBOARD" ? (
+            <LeaderboardSection
+              tickets={tickets}
+              userVotes={userVotes}
+              unlockedDepts={unlockedDepts}
+              onUpvoteTicket={handleUpvoteTicket}
+              onUpdateTicket={handleUpdateTicket}
+              onNavigateToDept={(deptKey) => setActiveTab(deptKey)}
+            />
+          ) : activeTab === "ANALYTICS" ? (
+            <AnalyticsSection tickets={tickets} />
+          ) : (
+            <DepartmentSection
+              key={activeTab}
+              department={DEPARTMENTS[activeTab]}
+              userProfile={userProfile}
+              tickets={tickets}
+              unlockedDepts={unlockedDepts}
+              onUnlock={handleUnlockDept}
+              onLock={handleLockDept}
+              onUpdateTicket={handleUpdateTicket}
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

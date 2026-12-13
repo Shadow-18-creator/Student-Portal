@@ -1,0 +1,257 @@
+import { initializeApp } from "firebase/app";
+import {
+  getAuth,
+  OAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+} from "firebase/auth";
+import {
+  arrayRemove,
+  arrayUnion,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  getFirestore,
+  increment,
+  onSnapshot,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+} from "firebase/firestore";
+import { INITIAL_TICKETS } from "../department.js";
+import {
+  createSupabaseTicket,
+  getSupabaseProfile,
+  isSupabaseConfigured,
+  saveSupabaseProfile,
+  subscribeSupabaseTickets,
+  toggleSupabaseVote,
+  updateSupabaseTicket,
+} from "./supabase.js";
+
+const firebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+};
+
+export const isFirebaseConfigured = Boolean(
+  firebaseConfig.apiKey &&
+    firebaseConfig.authDomain &&
+    firebaseConfig.projectId
+);
+
+let auth = null;
+let microsoftProvider = null;
+let db = null;
+
+if (isFirebaseConfigured) {
+  const app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  microsoftProvider = new OAuthProvider("microsoft.com");
+  microsoftProvider.setCustomParameters({ prompt: "select_account" });
+  db = getFirestore(app);
+}
+
+export { auth, db, microsoftProvider };
+
+// --- Local fallback storage keys (used only when Firebase env vars are not set) ---
+const LOCAL_AUTH_KEY = "student_portal_local_auth";
+const LOCAL_USERS_KEY = "student_portal_users";
+const LOCAL_TICKETS_KEY = "student_portal_tickets";
+
+function readLocal(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLocal(key, val) {
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+// --- Auth Helpers ---
+export function subscribeAuth(callback) {
+  if (isFirebaseConfigured && auth) {
+    return onAuthStateChanged(auth, callback);
+  }
+  callback(readLocal(LOCAL_AUTH_KEY, null));
+  const onStorage = () => callback(readLocal(LOCAL_AUTH_KEY, null));
+  window.addEventListener("local-auth-change", onStorage);
+  return () => window.removeEventListener("local-auth-change", onStorage);
+}
+
+export async function signInWithMicrosoft(demoEmailInput) {
+  if (isFirebaseConfigured && auth && microsoftProvider) {
+    const result = await signInWithPopup(auth, microsoftProvider);
+    return result.user;
+  }
+
+  // Local demo Google sign-in fallback when Firebase env vars are not configured
+  const email = (demoEmailInput || "student@college.edu").trim().toLowerCase();
+  const uid = "local-" + email.replace(/[^a-z0-9]/g, "_");
+  const demoUser = {
+    uid,
+    email,
+    displayName: email.split("@")[0].replace(/[._]/g, " "),
+    photoURL: "",
+  };
+  writeLocal(LOCAL_AUTH_KEY, demoUser);
+  window.dispatchEvent(new Event("local-auth-change"));
+  return demoUser;
+}
+
+export async function signOutUser() {
+  if (isFirebaseConfigured && auth) {
+    await signOut(auth);
+    return;
+  }
+  try {
+    localStorage.removeItem(LOCAL_AUTH_KEY);
+  } catch {
+    // Ignore
+  }
+  window.dispatchEvent(new Event("local-auth-change"));
+}
+
+// --- User Profile Helpers (Auto-Retrieval Source) ---
+export async function getUserProfile(uid) {
+  if (!uid) return null;
+  if (isSupabaseConfigured) {
+    return getSupabaseProfile(uid);
+  }
+  if (isFirebaseConfigured && db) {
+    const snap = await getDoc(doc(db, "users", uid));
+    return snap.exists() ? snap.data() : null;
+  }
+  const users = readLocal(LOCAL_USERS_KEY, {});
+  return users[uid] || null;
+}
+
+export async function saveUserProfile(uid, profile) {
+  if (isSupabaseConfigured) {
+    return saveSupabaseProfile(uid, profile);
+  }
+  const record = {
+    ...profile,
+    uid,
+    updatedAt: new Date().toISOString(),
+  };
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, "users", uid), record, { merge: true });
+    return record;
+  }
+  const users = readLocal(LOCAL_USERS_KEY, {});
+  users[uid] = record;
+  writeLocal(LOCAL_USERS_KEY, users);
+  return record;
+}
+
+// --- Tickets Helpers ---
+export function subscribeTickets(callback) {
+  if (isSupabaseConfigured) {
+    return subscribeSupabaseTickets(callback);
+  }
+  if (isFirebaseConfigured && db) {
+    const q = query(collection(db, "tickets"), orderBy("createdAt", "desc"));
+    return onSnapshot(q, async (snapshot) => {
+      if (snapshot.empty) {
+        // Seed initial tickets once if collection is empty
+        const existing = await getDocs(collection(db, "tickets"));
+        if (existing.empty) {
+          await Promise.all(
+            INITIAL_TICKETS.map((t) =>
+              setDoc(doc(db, "tickets", t.id), { ...t, votedBy: [] })
+            )
+          );
+          return;
+        }
+      }
+      const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      callback(list);
+    });
+  }
+
+  const initial = readLocal(LOCAL_TICKETS_KEY, null);
+  const seeded = Array.isArray(initial) ? initial : INITIAL_TICKETS;
+  if (!Array.isArray(initial)) {
+    writeLocal(LOCAL_TICKETS_KEY, seeded);
+  }
+  callback(seeded);
+  const onUpdate = () => callback(readLocal(LOCAL_TICKETS_KEY, INITIAL_TICKETS));
+  window.addEventListener("local-tickets-change", onUpdate);
+  return () => window.removeEventListener("local-tickets-change", onUpdate);
+}
+
+export async function createTicketInDb(ticket) {
+  if (isSupabaseConfigured) {
+    return createSupabaseTicket(ticket);
+  }
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, "tickets", ticket.id), {
+      ...ticket,
+      votedBy: ticket.votedBy || [],
+    });
+    return;
+  }
+  const current = readLocal(LOCAL_TICKETS_KEY, INITIAL_TICKETS);
+  writeLocal(LOCAL_TICKETS_KEY, [ticket, ...current]);
+  window.dispatchEvent(new Event("local-tickets-change"));
+}
+
+export async function updateTicketInDb(ticketId, updates) {
+  if (isSupabaseConfigured) {
+    return updateSupabaseTicket(ticketId, updates);
+  }
+  if (isFirebaseConfigured && db) {
+    await updateDoc(doc(db, "tickets", ticketId), updates);
+    return;
+  }
+  const current = readLocal(LOCAL_TICKETS_KEY, INITIAL_TICKETS);
+  const next = current.map((t) =>
+    t.id === ticketId ? { ...t, ...updates } : t
+  );
+  writeLocal(LOCAL_TICKETS_KEY, next);
+  window.dispatchEvent(new Event("local-tickets-change"));
+}
+
+export async function toggleTicketVoteInDb(ticketId, uid, alreadyVoted) {
+  if (isSupabaseConfigured) {
+    return toggleSupabaseVote(ticketId, uid, alreadyVoted);
+  }
+  if (isFirebaseConfigured && db) {
+    await updateDoc(doc(db, "tickets", ticketId), {
+      upvotes: increment(alreadyVoted ? -1 : 1),
+      votedBy: alreadyVoted ? arrayRemove(uid) : arrayUnion(uid),
+    });
+    return;
+  }
+  const current = readLocal(LOCAL_TICKETS_KEY, INITIAL_TICKETS);
+  const next = current.map((t) => {
+    if (t.id !== ticketId) return t;
+    const count = t.upvotes || 0;
+    const votedBy = Array.isArray(t.votedBy) ? t.votedBy : [];
+    return {
+      ...t,
+      upvotes: alreadyVoted ? Math.max(0, count - 1) : count + 1,
+      votedBy: alreadyVoted
+        ? votedBy.filter((id) => id !== uid)
+        : [...votedBy, uid],
+    };
+  });
+  writeLocal(LOCAL_TICKETS_KEY, next);
+  window.dispatchEvent(new Event("local-tickets-change"));
+}

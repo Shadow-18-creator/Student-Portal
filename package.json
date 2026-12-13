@@ -1,0 +1,26 @@
+{
+    "name": "project-of-query-raising-and-segregation",
+    "version": "1.0.0",
+    "description": "",
+    "main": "classifier.js",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "preview": "vite preview"
+    },
+    "keywords": [],
+    "type": "module",
+    "dependencies": {
+        "@supabase/supabase-js": "^2.120.0",
+        "firebase": "^13.5.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1"
+    },
+    "devDependencies": {
+        "@tailwindcss/vite": "^4.3.5",
+        "@vitejs/plugin-react": "^6.3.1",
+        "tailwindcss": "^4.3.5",
+        "vite": "^8.4.2"
+    },
+    "private": true
+}

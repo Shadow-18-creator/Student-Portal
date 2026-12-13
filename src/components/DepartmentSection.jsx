@@ -1,0 +1,533 @@
+import { useState } from "react";
+import { DEPARTMENTS } from "../../department.js";
+import { getSlaStatus } from "../utils/sla.js";
+import {
+  SEVERITY_STYLES,
+  STATUS_STYLES,
+  formatRelativeTime,
+} from "../utils/ticketStyles.js";
+
+const STATUS_OPTIONS = ["Open", "In Progress", "Resolved"];
+
+const SEVERITY_PRIORITY = {
+  Critical: 0,
+  High: 1,
+  Medium: 2,
+  Low: 3,
+};
+
+export default function DepartmentSection({
+  department,
+  tickets,
+  unlockedDepts,
+  onUnlock,
+  onLock,
+  onUpdateTicket,
+}) {
+  const [passcodeInput, setPasscodeInput] = useState("");
+  const [error, setError] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [remarkDrafts, setRemarkDrafts] = useState({});
+  const [savedNotice, setSavedNotice] = useState({});
+  const [rerouteTargets, setRerouteTargets] = useState({});
+  const [expandedTimelineId, setExpandedTimelineId] = useState(null);
+
+  if (!department) {
+    return null;
+  }
+
+  const isDeptDirectlyUnlocked = Boolean(unlockedDepts?.[department.key]);
+  const isDeanUnlocked = Boolean(unlockedDepts?.DEAN);
+  const hasAccess = isDeptDirectlyUnlocked || isDeanUnlocked;
+
+  function handleUnlockSubmit(e) {
+    e.preventDefault();
+    const entered = passcodeInput.trim();
+
+    if (!entered) {
+      setError("Please enter the department passcode.");
+      return;
+    }
+
+    if (entered === department.passcode) {
+      setError("");
+      setPasscodeInput("");
+      onUnlock(department.key);
+    } else {
+      setError("Incorrect passcode. Please check the demo hint or contact the department POC.");
+    }
+  }
+
+  function handleLockSection() {
+    if (isDeptDirectlyUnlocked) {
+      onLock(department.key);
+    } else if (isDeanUnlocked) {
+      onLock("DEAN");
+    }
+  }
+
+  function handleSaveRemark(ticket) {
+    const newRemark = (remarkDrafts[ticket.id] || "").trim();
+    if (!newRemark) return;
+
+    const existingRemark = (ticket.remark || "").trim();
+    const combinedRemark = existingRemark
+      ? `${existingRemark}\n[${department.key}] ${newRemark}`
+      : `[${department.key}] ${newRemark}`;
+
+    onUpdateTicket(ticket.id, { remark: combinedRemark });
+    setRemarkDrafts((prev) => ({ ...prev, [ticket.id]: "" }));
+    setSavedNotice((prev) => ({ ...prev, [ticket.id]: true }));
+    setTimeout(() => {
+      setSavedNotice((prev) => ({ ...prev, [ticket.id]: false }));
+    }, 2000);
+  }
+
+  function handleReroute(ticket) {
+    const targetDept = rerouteTargets[ticket.id];
+    if (!targetDept || targetDept === ticket.category) return;
+
+    const existingRemark = (ticket.remark || "").trim();
+    const note = `[${department.key}] Re-routed from ${ticket.category} to ${targetDept}`;
+    const combinedRemark = existingRemark ? `${existingRemark}\n${note}` : note;
+
+    onUpdateTicket(ticket.id, {
+      category: targetDept,
+      remark: combinedRemark,
+    });
+  }
+
+  if (!hasAccess) {
+    return (
+      <div className="mx-auto max-w-md py-4">
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.14)] ring-1 ring-white">
+          <div className="border-b border-slate-100 bg-gradient-to-b from-slate-50/90 to-white px-6 pt-6 pb-4 sm:px-8">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50/80 px-3 py-1 text-xs font-semibold text-amber-800">
+                <span>🔒</span>
+                <span>Department Locked</span>
+              </span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                SLA: {department.slaHours}h
+              </span>
+            </div>
+
+            <h2 className="text-xl font-bold text-slate-900">
+              {department.name}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Authorized staff access only. Enter the department passcode to
+              manage assigned tickets.
+            </p>
+          </div>
+
+          <div className="p-6 sm:px-8">
+            <div className="rounded-xl border border-slate-200/70 bg-slate-50/80 p-3.5 text-xs text-slate-600">
+              <p className="font-semibold text-slate-800">
+                POC: {department.pocName} ({department.pocRole})
+              </p>
+              <p className="mt-1">Office: {department.office}</p>
+              <p className="mt-0.5">Email: {department.email}</p>
+            </div>
+
+            <form onSubmit={handleUnlockSubmit} noValidate className="mt-5 space-y-3">
+              <div>
+                <label
+                  htmlFor={`passcode-${department.key}`}
+                  className="mb-1.5 block text-sm font-medium text-slate-700"
+                >
+                  Department Passcode
+                </label>
+                <input
+                  id={`passcode-${department.key}`}
+                  type="password"
+                  value={passcodeInput}
+                  onChange={(e) => {
+                    setPasscodeInput(e.target.value);
+                    if (error) setError("");
+                  }}
+                  placeholder="Enter passcode"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-inner placeholder:text-slate-400 transition focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
+                />
+              </div>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-rose-200/80 bg-rose-50/80 px-3 py-2 text-xs font-medium text-rose-700"
+                >
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="w-full cursor-pointer rounded-xl bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700 active:translate-y-px"
+              >
+                Unlock {department.key} Dashboard
+              </button>
+            </form>
+
+            <p className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2 text-center text-xs text-indigo-700">
+              Demo hint — Passcode:{" "}
+              <span className="font-mono font-bold">{department.passcode}</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isMasterAdmin = department.key === "DEAN";
+  const deptTickets = isMasterAdmin
+    ? tickets
+    : tickets.filter((t) => t.category === department.key);
+
+  const breachedTickets = deptTickets.filter((t) => getSlaStatus(t).isBreached);
+
+  const filteredTickets =
+    statusFilter === "All"
+      ? deptTickets
+      : deptTickets.filter((t) => t.status === statusFilter);
+
+  const sortedTickets = [...filteredTickets].sort(
+    (a, b) =>
+      (SEVERITY_PRIORITY[a.severity] ?? 99) -
+      (SEVERITY_PRIORITY[b.severity] ?? 99)
+  );
+
+  const openCount = deptTickets.filter((t) => t.status === "Open").length;
+  const inProgressCount = deptTickets.filter(
+    (t) => t.status === "In Progress"
+  ).length;
+  const resolvedCount = deptTickets.filter(
+    (t) => t.status === "Resolved"
+  ).length;
+
+  const operationalDeptKeys = Object.keys(DEPARTMENTS).filter(
+    (k) => k !== "DEAN"
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 shadow-[0_8px_28px_-10px_rgba(15,23,42,0.09)] ring-1 ring-white">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/70 bg-emerald-50/80 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                <span>🔓</span>
+                <span>
+                  {isDeptDirectlyUnlocked
+                    ? "Unlocked"
+                    : "Unlocked via Dean Access"}
+                </span>
+              </span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                Target SLA: {department.slaHours} hours
+              </span>
+            </div>
+            <h2 className="mt-2 text-xl font-bold text-slate-900">
+              {department.name}
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {department.pocName} · {department.pocRole} · {department.office}{" "}
+              · {department.email}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleLockSection}
+            className="inline-flex cursor-pointer items-center gap-1.5 self-start rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-white"
+          >
+            <span>🔒</span>
+            <span>Lock Section</span>
+          </button>
+        </div>
+
+        <div className="mt-5 grid grid-cols-3 gap-3">
+          <div className="rounded-xl border border-rose-200/60 bg-rose-50/70 p-3.5 shadow-2xs">
+            <p className="text-xs font-medium text-rose-700">Open</p>
+            <p className="mt-0.5 text-xl font-bold text-rose-900">{openCount}</p>
+          </div>
+          <div className="rounded-xl border border-amber-200/60 bg-amber-50/70 p-3.5 shadow-2xs">
+            <p className="text-xs font-medium text-amber-700">In Progress</p>
+            <p className="mt-0.5 text-xl font-bold text-amber-900">
+              {inProgressCount}
+            </p>
+          </div>
+          <div className="rounded-xl border border-emerald-200/60 bg-emerald-50/70 p-3.5 shadow-2xs">
+            <p className="text-xs font-medium text-emerald-700">Resolved</p>
+            <p className="mt-0.5 text-xl font-bold text-emerald-900">
+              {resolvedCount}
+            </p>
+          </div>
+        </div>
+
+        {/* Dean / Department SLA Breach Auto-Escalation Banner */}
+        {breachedTickets.length > 0 && (
+          <div
+            data-testid="sla-escalation-banner"
+            className="mt-4 rounded-xl border border-rose-200/80 bg-rose-50/80 p-3.5 text-xs text-rose-900"
+          >
+            <p className="font-semibold">
+              ⚠️ Needs Escalation ({breachedTickets.length} SLA-breached{" "}
+              {breachedTickets.length === 1 ? "ticket" : "tickets"})
+            </p>
+            <p className="mt-1 text-rose-800">
+              Overdue:{" "}
+              {breachedTickets
+                .map((t) => `${t.id} (${t.category} · ${getSlaStatus(t).label})`)
+                .join(", ")}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 shadow-[0_8px_28px_-10px_rgba(15,23,42,0.08)] ring-1 ring-white">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">
+              {isMasterAdmin
+                ? "All Campus Tickets (Master Admin View)"
+                : "Assigned Tickets"}
+            </h3>
+            <p className="text-xs text-slate-500">
+              Sorted by severity: Critical → High → Medium → Low
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {["All", ...STATUS_OPTIONS].map((status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setStatusFilter(status)}
+                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                  statusFilter === status
+                    ? "bg-indigo-50 text-indigo-700 shadow-2xs ring-1 ring-indigo-200/80"
+                    : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70"
+                }`}
+              >
+                {status}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {sortedTickets.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-10 text-center text-sm text-slate-500">
+            No tickets in this status.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {sortedTickets.map((ticket) => {
+              const draft = remarkDrafts[ticket.id] || "";
+              const deptName =
+                DEPARTMENTS[ticket.category]?.name || ticket.category;
+              const sla = getSlaStatus(ticket);
+              const isTimelineOpen = expandedTimelineId === ticket.id;
+              const rerouteTarget =
+                rerouteTargets[ticket.id] || ticket.category;
+
+              return (
+                <article
+                  key={ticket.id}
+                  data-testid={`dept-ticket-${ticket.id}`}
+                  className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_12px_-6px_rgba(15,23,42,0.08)] transition hover:border-slate-300/80 hover:shadow-[0_6px_18px_-8px_rgba(15,23,42,0.12)]"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">
+                        {ticket.id}
+                      </span>
+                      <span className="rounded-md border border-indigo-100 bg-indigo-50/80 px-2 py-0.5 text-xs font-medium text-indigo-700">
+                        {deptName}
+                      </span>
+                      <span
+                        className={`rounded-md border px-2 py-0.5 text-xs font-medium ${
+                          SEVERITY_STYLES[ticket.severity] ||
+                          SEVERITY_STYLES.Medium
+                        }`}
+                      >
+                        {ticket.severity}
+                      </span>
+                      <span
+                        className={`rounded-md border px-2 py-0.5 text-xs font-medium ${
+                          STATUS_STYLES[ticket.status] || STATUS_STYLES.Open
+                        }`}
+                      >
+                        {ticket.status}
+                      </span>
+                      {!sla.isResolved && (
+                        <span
+                          className={`rounded-md border px-2 py-0.5 text-[11px] ${sla.badgeClass}`}
+                        >
+                          ⏱ {sla.label}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs text-slate-400">
+                      {formatRelativeTime(ticket.createdAt)} · ▲ {ticket.upvotes}{" "}
+                      upvotes
+                    </span>
+                  </div>
+
+                  <h4 className="mt-2.5 text-sm font-semibold text-slate-900">
+                    {ticket.summary}
+                  </h4>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {ticket.queryText}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                    <span>
+                      Student: {ticket.studentName}{ticket.studentEmail ? ` · ${ticket.studentEmail}` : ""}
+                      {ticket.source
+                        ? ` · Classification: ${ticket.source}`
+                        : ""}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedTimelineId(isTimelineOpen ? null : ticket.id)
+                      }
+                      className="cursor-pointer font-medium text-indigo-600 hover:underline"
+                    >
+                      {isTimelineOpen ? "Hide timeline" : "View timeline"}
+                    </button>
+                  </div>
+
+                  {ticket.attachment?.dataUrl && (
+                    <div className="mt-2.5">
+                      <img
+                        src={ticket.attachment.dataUrl}
+                        alt={ticket.attachment.name || "Ticket attachment"}
+                        className="max-h-40 rounded-lg border border-slate-200 object-cover"
+                      />
+                    </div>
+                  )}
+
+                  {ticket.remark && (
+                    <div className="mt-3 rounded-lg border border-slate-200/70 bg-slate-50/80 p-3 text-xs text-slate-700">
+                      <p className="font-semibold text-slate-900">
+                        Existing Remarks:
+                      </p>
+                      <p className="mt-1 whitespace-pre-line">{ticket.remark}</p>
+                    </div>
+                  )}
+
+                  {isTimelineOpen && (
+                    <div className="mt-3 rounded-lg border border-slate-200/70 bg-slate-50/70 p-2.5 text-[11px] text-slate-600">
+                      <p className="font-semibold text-slate-800">Timeline</p>
+                      <ul className="mt-1 space-y-1">
+                        {(ticket.timeline || [
+                          { action: "Ticket created", at: ticket.createdAt },
+                        ]).map((ev, idx) => (
+                          <li key={idx} className="flex justify-between gap-2">
+                            <span>• {ev.action}</span>
+                            <span className="shrink-0 text-slate-400">
+                              {formatRelativeTime(ev.at)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <label
+                          htmlFor={`status-${ticket.id}`}
+                          className="text-xs font-medium text-slate-600"
+                        >
+                          Status:
+                        </label>
+                        <select
+                          id={`status-${ticket.id}`}
+                          value={ticket.status}
+                          onChange={(e) =>
+                            onUpdateTicket(ticket.id, { status: e.target.value })
+                          }
+                          className="rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-medium text-slate-800 transition focus:border-indigo-400 focus:bg-white focus:outline-none"
+                        >
+                          {STATUS_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Department Re-Routing */}
+                      <div className="flex items-center gap-1.5">
+                        <label
+                          htmlFor={`reroute-${ticket.id}`}
+                          className="text-xs font-medium text-slate-600"
+                        >
+                          Re-route:
+                        </label>
+                        <select
+                          id={`reroute-${ticket.id}`}
+                          value={rerouteTarget}
+                          onChange={(e) =>
+                            setRerouteTargets((prev) => ({
+                              ...prev,
+                              [ticket.id]: e.target.value,
+                            }))
+                          }
+                          className="rounded-lg border border-slate-200 bg-slate-50/70 px-2 py-1.5 text-xs font-medium text-slate-800"
+                        >
+                          {operationalDeptKeys.map((k) => (
+                            <option key={k} value={k}>
+                              {k}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={rerouteTarget === ticket.category}
+                          onClick={() => handleReroute(ticket)}
+                          className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Transfer
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-1 items-center gap-2">
+                      <input
+                        type="text"
+                        value={draft}
+                        onChange={(e) =>
+                          setRemarkDrafts((prev) => ({
+                            ...prev,
+                            [ticket.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Add a short remark..."
+                        aria-label={`Add remark for ${ticket.id}`}
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs text-slate-900 shadow-inner placeholder:text-slate-400 transition focus:border-indigo-400 focus:bg-white focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleSaveRemark(ticket)}
+                        className="shrink-0 cursor-pointer rounded-lg bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-indigo-600"
+                      >
+                        Add Remark
+                      </button>
+                      {savedNotice[ticket.id] && (
+                        <span className="shrink-0 text-xs font-medium text-emerald-600">
+                          Saved
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
