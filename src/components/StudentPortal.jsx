@@ -4,6 +4,8 @@ import { classifyQuery } from "../../classifier.js";
 import { getUserProfile } from "../firebase.js";
 import { findSimilarTickets } from "../utils/duplicateCheck.js";
 import { getSlaStatus } from "../utils/sla.js";
+import { detectEmergencyType } from "../utils/emergencyHelplines.js";
+import { EmergencyAlertPopup } from "./EmergencyModal.jsx";
 import { executeRecaptcha } from "../utils/recaptcha.js";
 import {
   SEVERITY_STYLES,
@@ -22,6 +24,7 @@ export default function StudentPortal({
   onAddTicket,
   onUpvoteTicket,
   onRateTicket,
+  onOpenEmergency,
 }) {
   const [queryText, setQueryText] = useState("");
   const [attachment, setAttachment] = useState(null);
@@ -32,6 +35,11 @@ export default function StudentPortal({
   const [statusFilter, setStatusFilter] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedTimelineId, setExpandedTimelineId] = useState(null);
+
+  const liveEmergencyType = useMemo(
+    () => detectEmergencyType(queryText),
+    [queryText]
+  );
 
   const similarTickets = useMemo(
     () => findSimilarTickets(queryText, tickets),
@@ -130,6 +138,7 @@ export default function StudentPortal({
         rawCategory: newTicket.category,
         studentName: newTicket.studentName,
         studentEmail: newTicket.studentEmail,
+        emergencyType: classification?.emergencyType || liveEmergencyType,
       });
       setQueryText("");
       setAttachment(null);
@@ -218,6 +227,13 @@ export default function StudentPortal({
                   className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-inner placeholder:text-slate-400 transition focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
                 />
               </div>
+
+              {liveEmergencyType && (
+                <EmergencyAlertPopup
+                  emergencyType={liveEmergencyType}
+                  onOpenAll={onOpenEmergency}
+                />
+              )}
 
               {similarTickets.length > 0 && (
                 <div
@@ -415,6 +431,15 @@ export default function StudentPortal({
                   </p>
                 </div>
               </div>
+
+              {routedResult.emergencyType && (
+                <div className="mt-4">
+                  <EmergencyAlertPopup
+                    emergencyType={routedResult.emergencyType}
+                    onOpenAll={onOpenEmergency}
+                  />
+                </div>
+              )}
 
               <p className="mt-4 text-xs text-slate-500">
                 Classified via{" "}

@@ -1,3 +1,5 @@
+import { detectEmergencyType } from "./src/utils/emergencyHelplines.js";
+
 // Weighted Multi-Signal Rule Engine (Offline Fail-Safe Classifier)
 const CATEGORY_RULES = {
   IT: [
@@ -91,7 +93,8 @@ export function keywordClassify(text) {
   const summary =
     text.length > 55 ? text.slice(0, 52).trim() + "..." : text.trim();
 
-  return { category, severity, summary, reasoning, source: "Smart Rule Engine" };
+  const emergencyType = detectEmergencyType(text);
+  return { category, severity, summary, reasoning, emergencyType, source: "Smart Rule Engine" };
 }
 
 const TRIAGE_PROMPT = (text) => `You are a Senior Campus Triage & Risk-Assessment Agent for a college student portal.
@@ -171,6 +174,7 @@ export async function classifyQuery(text) {
         severity: finalSeverity,
         summary: parsed.summary || text.slice(0, 50),
         reasoning: parsed.reasoning || ruleCheck.reasoning,
+        emergencyType: ruleCheck.emergencyType,
         source: model.label,
       };
     } catch {

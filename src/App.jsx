@@ -19,6 +19,7 @@ import StudentPortal from "./components/StudentPortal.jsx";
 import DepartmentSection from "./components/DepartmentSection.jsx";
 import LeaderboardSection from "./components/LeaderboardSection.jsx";
 import AnalyticsSection from "./components/AnalyticsSection.jsx";
+import EmergencyModal from "./components/EmergencyModal.jsx";
 
 const NOTIFS_KEY = "student_portal_notifications";
 
@@ -41,6 +42,7 @@ export default function App() {
     return Array.isArray(loaded) ? loaded : [];
   });
   const [showNotifs, setShowNotifs] = useState(false);
+  const [showEmergencyModal, setShowEmergencyModal] = useState(false);
   const [activeTab, setActiveTab] = useState("STUDENT");
   const [unlockedDepts, setUnlockedDepts] = useState({});
   const [isOnline, setIsOnline] = useState(() => typeof navigator !== "undefined" ? navigator.onLine : true);
@@ -340,6 +342,17 @@ export default function App() {
                     )}
                   </div>
                 )}
+                {/* Dedicated Emergency Helplines Button */}
+                <button
+                  type="button"
+                  onClick={() => setShowEmergencyModal(true)}
+                  data-testid="emergency-btn"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-300 bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700"
+                >
+                  <span>🚨</span>
+                  <span>Emergency</span>
+                </button>
+
                 {/* Logged-In Profile Pill + Sign Out */}
                 <div className="flex items-center gap-2 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1 text-xs shadow-2xs">
                   <span className="font-semibold text-slate-800">
@@ -530,6 +543,7 @@ export default function App() {
         <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
           {activeTab === "STUDENT" ? (
             <StudentPortal
+              onOpenEmergency={() => setShowEmergencyModal(true)}
               authUser={authUser}
               userProfile={userProfile}
               tickets={tickets}
@@ -564,6 +578,10 @@ export default function App() {
           )}
         </main>
       </div>
+      <EmergencyModal
+        isOpen={showEmergencyModal}
+        onClose={() => setShowEmergencyModal(false)}
+      />
     </div>
   );
 }
