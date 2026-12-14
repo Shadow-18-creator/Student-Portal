@@ -20,6 +20,7 @@ import DepartmentSection from "./components/DepartmentSection.jsx";
 import LeaderboardSection from "./components/LeaderboardSection.jsx";
 import AnalyticsSection from "./components/AnalyticsSection.jsx";
 import EmergencyModal, { EmergencyDirectorySection } from "./components/EmergencyModal.jsx";
+import UserProfileModal from "./components/UserProfileModal.jsx";
 
 const NOTIFS_KEY = "student_portal_notifications";
 
@@ -43,6 +44,7 @@ export default function App() {
   });
   const [showNotifs, setShowNotifs] = useState(false);
   const [showEmergencyModal, setShowEmergencyModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [activeTab, setActiveTab] = useState("STUDENT");
   const [unlockedDepts, setUnlockedDepts] = useState({});
   const [isOnline, setIsOnline] = useState(() => typeof navigator !== "undefined" ? navigator.onLine : true);
@@ -292,6 +294,14 @@ export default function App() {
         userPhone={userProfile?.phoneNumber}
         onClose={() => setShowEmergencyModal(false)}
       />
+      <UserProfileModal
+        isOpen={showProfileModal}
+        authUser={authUser}
+        userProfile={userProfile}
+        tickets={tickets}
+        onProfileUpdated={(updated) => setUserProfile(updated)}
+        onClose={() => setShowProfileModal(false)}
+      />
       </div>
     );
   }
@@ -319,6 +329,14 @@ export default function App() {
         isOpen={showEmergencyModal}
         userPhone={userProfile?.phoneNumber}
         onClose={() => setShowEmergencyModal(false)}
+      />
+      <UserProfileModal
+        isOpen={showProfileModal}
+        authUser={authUser}
+        userProfile={userProfile}
+        tickets={tickets}
+        onProfileUpdated={(updated) => setUserProfile(updated)}
+        onClose={() => setShowProfileModal(false)}
       />
       </div>
     );
@@ -379,18 +397,27 @@ export default function App() {
                   <span>Emergency</span>
                 </button>
 
-                {/* Logged-In Profile Pill + Sign Out */}
-                <div className="flex items-center gap-2 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1 text-xs shadow-2xs">
-                  <span className="font-semibold text-slate-800">
-                    {userProfile.name}
-                  </span>
-                  <span className="hidden text-slate-400 sm:inline">
-                    · {userProfile.rollNumber}
-                  </span>
+                {/* Logged-In Profile Pill (click to open Profile) + Sign Out */}
+                <div className="flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/90 px-2.5 py-1 text-xs shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setShowProfileModal(true)}
+                    data-testid="open-profile-btn"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-1.5 py-0.5 font-semibold text-slate-800 transition hover:bg-indigo-50 hover:text-indigo-700"
+                  >
+                    <span>👤</span>
+                    <span>{userProfile.name}</span>
+                    <span className="hidden font-normal text-slate-400 sm:inline">
+                      · {userProfile.rollNumber}
+                    </span>
+                    <span className="rounded bg-indigo-50 px-1.5 py-0.2 text-[10px] font-medium text-indigo-700">
+                      Profile
+                    </span>
+                  </button>
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="ml-1 cursor-pointer rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 transition hover:bg-rose-50 hover:text-rose-700"
+                    className="cursor-pointer rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 transition hover:bg-rose-50 hover:text-rose-700"
                   >
                     Sign Out
                   </button>
@@ -623,6 +650,14 @@ export default function App() {
         isOpen={showEmergencyModal}
         userPhone={userProfile?.phoneNumber}
         onClose={() => setShowEmergencyModal(false)}
+      />
+      <UserProfileModal
+        isOpen={showProfileModal}
+        authUser={authUser}
+        userProfile={userProfile}
+        tickets={tickets}
+        onProfileUpdated={(updated) => setUserProfile(updated)}
+        onClose={() => setShowProfileModal(false)}
       />
     </div>
   );
