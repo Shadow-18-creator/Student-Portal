@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { DEPARTMENTS } from "../department.js";
-import { classifyQuery } from "../classifier.js";
+import { classifyQuery, keywordClassify } from "../classifier.js";
 import { getServiceSupabase, verifyFirebaseToken } from "./_auth.js";
 import {
   normalizePhoneDigits,
@@ -30,12 +30,11 @@ function isValidDeptAuth(deptKey, passcode) {
 function resolveDeptByPhone(recipientPhone) {
   const target = normalizePhoneDigits(recipientPhone);
   if (!target) return "";
-  for (const dept of Object.values(DEPARTMENTS)) {
-    if (normalizePhoneDigits(dept.pocPhone) === target) {
-      return dept.key;
-    }
-  }
-  return "";
+  const matches = Object.values(DEPARTMENTS)
+    .filter((dept) => normalizePhoneDigits(dept.pocPhone) === target)
+    .map((dept) => dept.key);
+  // Only route by recipient phone if it uniquely belongs to one department
+  return matches.length === 1 ? matches[0] : "";
 }
 
 async function findStudentByPhone(supabase, senderPhone) {
@@ -103,14 +102,16 @@ export default async function handler(req, res) {
     }
 
     const parsed = parseOfflineSms(rawSms);
-    const deptFromPhone = resolveDeptByPhone(recipientPhone);
     const deptFromBody = VALID_CATEGORIES.has(body.department)
       ? body.department
       : "";
     const deptFromTag = VALID_CATEGORIES.has(parsed.offlineCategory)
       ? parsed.offlineCategory
       : "";
-    const department = deptFromPhone || deptFromBody || deptFromTag || "DEAN";
+    const deptFromPhone = resolveDeptByPhone(recipientPhone);
+    const deptFromKeywords = keywordClassify(parsed.queryText)?.category;
+    const department =
+      deptFromBody || deptFromTag || deptFromPhone || deptFromKeywords || "DEAN";
 
     const matchedProfile = await findStudentByPhone(supabase, senderPhone);
     const id = `SMS-${crypto.randomUUID()}`;
