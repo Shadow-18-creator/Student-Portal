@@ -34,7 +34,7 @@ export const EMERGENCY_GROUPS = {
     local: [
       {
         label: "Campus Estate & Fire Safety",
-        number: "+91-0000-000101",
+        number: "+91-9045523474",
         note: "Maintenance Yard, Gate 2 (Mr. K. Das)",
       },
       {
