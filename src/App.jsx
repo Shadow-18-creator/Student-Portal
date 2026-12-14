@@ -127,12 +127,12 @@ export default function App() {
     }
   }, [isOnline, authUser?.uid, offlineQueue.length]);
 
-  // Subscribe to Tickets (Firestore or Local DB)
+  // Subscribe to Tickets (re-subscribes once Firebase Auth hydrates so /api/tickets returns full admin fields)
   useEffect(() => {
     return subscribeTickets((list) => {
       setTickets(Array.isArray(list) ? list : []);
     });
-  }, []);
+  }, [authUser?.uid]);
 
   useEffect(() => {
     try {
