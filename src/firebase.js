@@ -179,13 +179,19 @@ export function subscribeOfflineQueue(callback) {
   return () => window.removeEventListener("offline-queue-change", handler);
 }
 
+let isSyncingQueue = false;
+
 export async function syncOfflineQueue() {
   if (typeof navigator !== "undefined" && !navigator.onLine) return 0;
+  if (isFirebaseConfigured && !auth?.currentUser) return 0;
+  if (isSyncingQueue) return 0;
   const queue = getOfflineQueue();
   if (!Array.isArray(queue) || queue.length === 0) return 0;
 
+  isSyncingQueue = true;
   const remaining = [];
   let syncedCount = 0;
+  try {
 
   const syncedList = [];
   for (const ticket of queue) {
@@ -200,7 +206,13 @@ export async function syncOfflineQueue() {
           if (cachedProf) {
             await apiRequest("/api/profile", "POST", cachedProf).catch(() => {});
           }
-          await apiRequest("/api/tickets", "POST", cleanTicket);
+          const res = await apiRequest("/api/tickets", "POST", cleanTicket);
+          if (res?.id) {
+            cleanTicket.id = res.id;
+            if (res.category) cleanTicket.category = res.category;
+            if (res.severity) cleanTicket.severity = res.severity;
+            if (res.summary) cleanTicket.summary = res.summary;
+          }
         } else {
           await createSupabaseTicket(cleanTicket);
         }
@@ -233,6 +245,9 @@ export async function syncOfflineQueue() {
     window.dispatchEvent(new Event("supabase-refresh-tickets"));
   }
   return syncedCount;
+  } finally {
+    isSyncingQueue = false;
+  }
 }
 
 function readLocal(key, fallback) {

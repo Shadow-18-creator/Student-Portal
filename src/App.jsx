@@ -120,6 +120,13 @@ export default function App() {
     };
   }, []);
 
+  // Re-run offline queue sync once Firebase Auth user has hydrated
+  useEffect(() => {
+    if (isOnline && authUser?.uid && offlineQueue.length > 0) {
+      syncOfflineQueue();
+    }
+  }, [isOnline, authUser?.uid, offlineQueue.length]);
+
   // Subscribe to Tickets (Firestore or Local DB)
   useEffect(() => {
     return subscribeTickets((list) => {
