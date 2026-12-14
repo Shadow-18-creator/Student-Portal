@@ -40,7 +40,8 @@ An offline-capable, full-stack campus grievance and query management platform bu
 - **Analytics (`📊 Analytics`):** Campus KPIs, department resolution progress, severity breakdown, and CSV/JSON export.
 
 ### 6. Security & Performance Architecture
-- **Server-Side Firebase JWT Verification:** `/api/profile` and `/api/tickets` verify Firebase ID tokens via `jose` against Google's JWKS before writing to Supabase with `SUPABASE_SERVICE_ROLE_KEY`.
+- **Server-Side Firebase JWT Verification:** `/api/profile`, `/api/tickets`, `/api/alert`, and `/api/attachments` verify Firebase ID tokens via `jose` against Google's JWKS before acting with `SUPABASE_SERVICE_ROLE_KEY`.
+- **Alert, Cron & Private Attachment Hardening:** `/api/alert` enforces an official department `pocEmail` allowlist and per-user rate limiting; `/api/escalate-sla` requires `CRON_SECRET` and uses `SUPABASE_SERVICE_ROLE_KEY`; `ticket-attachments` is a private bucket with ticket-scoped folder, MIME-type, and 5 MB size limits, viewed via short-lived signed URLs from `/api/attachments`.
 - **Supabase RLS & Contact Isolation:** Direct `anon` writes are revoked (`supabase/lockdown_rls.sql`); student phone numbers are stored in `public.ticket_private_contacts` (no public `SELECT`) and fetched only via the passcode-verified `get_department_ticket_phones` RPC.
 - **Client Cache & Rendering:** Local profile cache encrypted with Web Crypto `AES-GCM`; lazy-loaded route/tab chunks; DPR-capped, visibility-aware WebGL `CloudSky` background.
 
@@ -53,16 +54,18 @@ An offline-capable, full-stack campus grievance and query management platform bu
 │   ├── _auth.js                # Firebase JWT verification (jose) & service-role Supabase client
 │   ├── profile.js              # Authenticated GET/POST user profile endpoint
 │   ├── tickets.js              # Authenticated ticket create, upvote, rate & admin update
-│   ├── alert.js                # Critical/Emergency alert webhook/email endpoint
-│   └── escalate-sla.js         # Daily Vercel Cron SLA escalation endpoint
+│   ├── attachments.js          # Authenticated signed URL generator for private ticket attachments
+│   ├── alert.js                # Authenticated, rate-limited & allowlisted critical alert endpoint
+│   └── escalate-sla.js         # Cron-secret-protected Vercel Cron SLA escalation endpoint
 ├── supabase/
 │   ├── schema.sql              # Initial profiles & tickets tables + Realtime
 │   ├── security_migration.sql  # ticket_private_contacts, passcode RPC & CHECK constraints
-│   ├── storage_and_sla.sql     # ticket-attachments bucket & escalate_overdue_tickets()
+│   ├── storage_and_sla.sql     # Private ticket-attachments bucket (MIME/size/path limits) & SLA RPC
 │   └── lockdown_rls.sql        # Revokes direct anon writes (enforces /api/* mutations)
 ├── src/
 │   ├── components/             # StudentPortal, DepartmentSection, LeaderboardSection, AnalyticsSection,
-│   │                           # EmergencyModal, UserProfileModal, AuthGate, ProfileSetup, CloudSky
+│   │                           # EmergencyModal, UserProfileModal, TicketAttachmentImage,
+│   │                           # AuthGate, ProfileSetup, CloudSky
 │   ├── utils/                  # sla, duplicateCheck, leaderboard, emergencyHelplines,
 │   │                           # offlineIdb, localCrypto, recaptcha, ticketStyles
 │   ├── App.jsx                 # Main navigation, auth/profile gates, notifications & lazy routes
@@ -87,7 +90,7 @@ An offline-capable, full-stack campus grievance and query management platform bu
    - `VITE_GEMINI_API_KEY`
    - `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`
    - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
-   - *(Vercel server-only)* `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` (optional)
+   - *(Vercel server-only)* `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `RESEND_API_KEY` (optional)
 3. **Apply Supabase SQL files** (in order) in Supabase SQL Editor:
    1. `supabase/schema.sql`
    2. `supabase/security_migration.sql`
