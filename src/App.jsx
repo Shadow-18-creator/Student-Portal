@@ -72,6 +72,26 @@ export default function App() {
   const [deptPhones, setDeptPhones] = useState({});
   const [isOnline, setIsOnline] = useState(() => typeof navigator !== "undefined" ? navigator.onLine : true);
   const [offlineQueue, setOfflineQueue] = useState([]);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem("student_portal_theme") === "dark"
+        ? "dark"
+        : "light";
+    } catch {
+      return "light";
+    }
+  });
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle("dark", theme === "dark");
+    }
+    try {
+      localStorage.setItem("student_portal_theme", theme);
+    } catch {
+      // Ignore storage error
+    }
+  }, [theme]);
 
   // Complete Firebase Email Link sign-in if redirected from inbox
   useEffect(() => {
@@ -212,7 +232,30 @@ export default function App() {
   async function handleUpvoteTicket(ticketId) {
     if (!authUser?.uid) return;
     const alreadyVoted = Boolean(userVotes[ticketId]);
-    await toggleTicketVoteInDb(ticketId, authUser.uid, alreadyVoted);
+    const prevTickets = tickets;
+
+    // Optimistic UI update for instant feedback
+    setTickets((curr) =>
+      curr.map((t) => {
+        if (t.id !== ticketId) return t;
+        const votedBy = Array.isArray(t.votedBy) ? t.votedBy : [];
+        return {
+          ...t,
+          upvotes: alreadyVoted
+            ? Math.max(0, (t.upvotes ?? 0) - 1)
+            : (t.upvotes ?? 0) + 1,
+          votedBy: alreadyVoted
+            ? votedBy.filter((id) => id !== authUser.uid)
+            : [...votedBy.filter((id) => id !== authUser.uid), authUser.uid],
+        };
+      })
+    );
+
+    try {
+      await toggleTicketVoteInDb(ticketId, authUser.uid, alreadyVoted);
+    } catch {
+      setTickets(prevTickets);
+    }
   }
 
   async function handleUpdateTicket(ticketId, updates) {
@@ -283,7 +326,18 @@ export default function App() {
         }
       : null;
 
-    await updateTicketInDb(ticketId, { ...updates, timeline: events }, adminAuth);
+    const prevTickets = tickets;
+    setTickets((curr) =>
+      curr.map((t) =>
+        t.id === ticketId ? { ...t, ...updates, timeline: events } : t
+      )
+    );
+
+    try {
+      await updateTicketInDb(ticketId, { ...updates, timeline: events }, adminAuth);
+    } catch {
+      setTickets(prevTickets);
+    }
   }
 
   async function handleUnlockDept(deptKey) {
@@ -319,7 +373,7 @@ export default function App() {
   const backgroundLayer = (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(circle_at_15%_10%,rgba(125,211,252,0.28),transparent_42%),radial-gradient(circle_at_85%_12%,rgba(165,180,252,0.22),transparent_40%),linear-gradient(180deg,#dbeafe_0%,#eff6ff_45%,#f8fafc_100%)]"
+      className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(circle_at_15%_10%,rgba(125,211,252,0.28),transparent_42%),radial-gradient(circle_at_85%_12%,rgba(165,180,252,0.22),transparent_40%),linear-gradient(180deg,#dbeafe_0%,#eff6ff_45%,#f8fafc_100%)] dark:bg-[radial-gradient(circle_at_15%_10%,rgba(56,189,248,0.12),transparent_42%),radial-gradient(circle_at_85%_12%,rgba(99,102,241,0.14),transparent_40%),linear-gradient(180deg,#090d16_0%,#0f172a_52%,#111827_100%)]"
     />
   );
 
@@ -454,6 +508,31 @@ export default function App() {
                     )}
                   </div>
                 )}
+                {/* Theme Toggle (Light / Dark) */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTheme((t) => (t === "dark" ? "light" : "dark"))
+                  }
+                  data-testid="theme-toggle-btn"
+                  aria-label={
+                    theme === "dark"
+                      ? "Switch to light mode"
+                      : "Switch to dark mode"
+                  }
+                  title={
+                    theme === "dark"
+                      ? "Switch to light mode"
+                      : "Switch to dark mode"
+                  }
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full border border-slate-200/80 bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-all duration-150 hover:bg-white active:scale-[0.98]"
+                >
+                  <span>{theme === "dark" ? "☀️" : "🌙"}</span>
+                  <span className="hidden sm:inline">
+                    {theme === "dark" ? "Light" : "Dark"}
+                  </span>
+                </button>
+
                 {/* Dedicated Emergency Helplines Button */}
                 <button
                   type="button"

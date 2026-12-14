@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DEPARTMENTS } from "../../department.js";
 import { classifyQuery } from "../../classifier.js";
 import { getUserProfile, uploadTicketAttachment } from "../firebase.js";
 import { findSimilarTickets } from "../utils/duplicateCheck.js";
 import { getSlaStatus } from "../utils/sla.js";
 import { detectEmergencyType } from "../utils/emergencyHelplines.js";
-import { EmergencyAlertPopup } from "./EmergencyModal.jsx";
+import { EmergencyAlertPopup } from "./EmergencyAlertPopup.jsx";
 import TicketAttachmentImage from "./TicketAttachmentImage.jsx";
 import { buildSmsHref, formatOfflineSmsBody } from "../utils/smsOffline.js";
 import { executeRecaptcha } from "../utils/recaptcha.js";
@@ -38,6 +38,11 @@ export default function StudentPortal({
   const [statusFilter, setStatusFilter] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedTimelineId, setExpandedTimelineId] = useState(null);
+  const [visibleCount, setVisibleCount] = useState(12);
+
+  useEffect(() => {
+    setVisibleCount(12);
+  }, [searchQuery, statusFilter]);
 
   const liveEmergencyType = useMemo(
     () => detectEmergencyType(queryText),
@@ -594,7 +599,7 @@ export default function StudentPortal({
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {filteredTickets.map((ticket) => {
+            {filteredTickets.slice(0, visibleCount).map((ticket) => {
               const dept = DEPARTMENTS[ticket.category];
               const sla = getSlaStatus(ticket);
               const isTimelineOpen = expandedTimelineId === ticket.id;
@@ -758,6 +763,18 @@ export default function StudentPortal({
                 </article>
               );
             })}
+          </div>
+        )}
+
+        {filteredTickets.length > visibleCount && (
+          <div className="mt-5 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((c) => c + 12)}
+              className="cursor-pointer rounded-xl border border-slate-200/80 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition-all duration-150 hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700 active:scale-[0.98]"
+            >
+              Show More Tickets ({filteredTickets.length - visibleCount} remaining)
+            </button>
           </div>
         )}
       </section>
