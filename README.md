@@ -1,1 +1,99 @@
-# Student-Portal
+# Student Portal — AI Query Raising & Department Segregation
+
+An offline-capable, full-stack campus grievance and query management platform built with **React**, **Tailwind CSS**, **Vite PWA**, **Firebase Auth & App Check**, **Supabase Postgres & Storage**, and **Vercel Serverless Functions**.
+
+- **Live App:** https://student-query-portal-three.vercel.app
+- **Repository:** https://github.com/Shadow-18-creator/Student-Portal
+
+---
+
+## Key Features
+
+### 1. Authentication & Campus Profile
+- **Firebase Auth:** Sign In, Create Account, and Passwordless **Email Link** login for College Outlook Email IDs, protected with **Google reCAPTCHA Enterprise** and **Firebase App Check**.
+- **First-Time Onboarding:** Collects Full Name, College Email ID, Branch, Year, Class & Section, Roll Number, and private Phone Number.
+- **My Profile (`👤 Profile`):** Locked verified campus details, editable phone number, and separated **Current Ongoing Tickets** & **Past Resolved Tickets**.
+
+### 2. Smart Triage Agent & Streamlined Query Raising
+- **Auto-Linked Identity:** Logged-in students only type their query (plus optional photo evidence uploaded to **Supabase Storage** `ticket-attachments`); their verified profile is automatically attached on ticket creation.
+- **5-Stage AI Fallback Chain (`classifier.js`):**
+  1. `gemini-2.5-pro`
+  2. `gemini-2.5-flash`
+  3. `gemini-2.0-flash`
+  4. `gemini-2.0-flash-lite`
+  5. **Weighted Multi-Signal `Smart Rule Engine`** (offline fail-safe with negation handling, Hinglish campus slang, and a safety escalation guard).
+- **Duplicate Detection:** Suggests upvoting matching active tickets before creating duplicates.
+- **Routed & Point-of-Contact Card:** Displays matched department, officer name, office room, email, severity badge, and target SLA hours.
+
+### 3. Offline-First PWA & Background Sync
+- **Service Worker (`src/sw.js`):** Precaches the app shell via `vite-plugin-pwa` (`injectManifest`) with automatic reload on updates.
+- **Closed-Tab Background Sync:** Offline queries are saved to **IndexedDB** (`student-portal-offline-db`) and automatically synced to Supabase when connectivity returns—even if the tab was closed.
+
+### 4. Emergency Helplines (Online & Offline)
+- **Live Pop-Up While Typing:** Detects `MEDICAL`, `FIRE`, and `POLICE` keywords offline in milliseconds and surfaces one-tap `tel:` call cards.
+- **Dedicated `🚨 Emergency` Directory:** Lists Toll-Free National (`112`, `108`, `102`, `101`, `100`, `1091`, `1800-180-5522`) and Campus/Local numbers, routing calls with the user's profile phone number.
+
+### 5. Dual Leaderboards, Department Admin & Analytics
+- **Dual Leaderboards (`🏆 Leaderboard`):** **Most Upvoted Issues** (1 active vote per user) and **Most Critical Issues** (ranked by unresolved urgency, severity, and SLA age), with filters, pagination, and role-gated modal controls.
+- **Department Dashboards (`IT`, `HOSTEL`, `EXAM`, `MAINTENANCE`, `DEAN`):** Passcode-protected views with severity sorting, status updates, remark history preservation, department re-routing, **Re-evaluate Severity**, and **Needs Escalation** banners.
+- **Analytics (`📊 Analytics`):** Campus KPIs, department resolution progress, severity breakdown, and CSV/JSON export.
+
+### 6. Security & Performance Architecture
+- **Server-Side Firebase JWT Verification:** `/api/profile` and `/api/tickets` verify Firebase ID tokens via `jose` against Google's JWKS before writing to Supabase with `SUPABASE_SERVICE_ROLE_KEY`.
+- **Supabase RLS & Contact Isolation:** Direct `anon` writes are revoked (`supabase/lockdown_rls.sql`); student phone numbers are stored in `public.ticket_private_contacts` (no public `SELECT`) and fetched only via the passcode-verified `get_department_ticket_phones` RPC.
+- **Client Cache & Rendering:** Local profile cache encrypted with Web Crypto `AES-GCM`; lazy-loaded route/tab chunks; DPR-capped, visibility-aware WebGL `CloudSky` background.
+
+---
+
+## Project Structure
+
+```text
+├── api/
+│   ├── _auth.js                # Firebase JWT verification (jose) & service-role Supabase client
+│   ├── profile.js              # Authenticated GET/POST user profile endpoint
+│   ├── tickets.js              # Authenticated ticket create, upvote, rate & admin update
+│   ├── alert.js                # Critical/Emergency alert webhook/email endpoint
+│   └── escalate-sla.js         # Daily Vercel Cron SLA escalation endpoint
+├── supabase/
+│   ├── schema.sql              # Initial profiles & tickets tables + Realtime
+│   ├── security_migration.sql  # ticket_private_contacts, passcode RPC & CHECK constraints
+│   ├── storage_and_sla.sql     # ticket-attachments bucket & escalate_overdue_tickets()
+│   └── lockdown_rls.sql        # Revokes direct anon writes (enforces /api/* mutations)
+├── src/
+│   ├── components/             # StudentPortal, DepartmentSection, LeaderboardSection, AnalyticsSection,
+│   │                           # EmergencyModal, UserProfileModal, AuthGate, ProfileSetup, CloudSky
+│   ├── utils/                  # sla, duplicateCheck, leaderboard, emergencyHelplines,
+│   │                           # offlineIdb, localCrypto, recaptcha, ticketStyles
+│   ├── App.jsx                 # Main navigation, auth/profile gates, notifications & lazy routes
+│   ├── firebase.js             # Firebase Auth/App Check & offline-queued API client
+│   ├── supabase.js             # Supabase Realtime listener, Storage upload & RPC client
+│   └── sw.js                   # Custom Workbox Service Worker + Background Sync
+├── classifier.js               # 5-stage AI + weighted offline Smart Rule Engine
+├── department.js               # Department configs, POCs, passcodes, SLA hours & seed tickets
+├── vercel.json                 # Cron schedule, no-cache SW/HTML headers & SPA rewrites
+└── vite.config.js              # Vite + React + Tailwind + VitePWA + chunk splitting
+```
+
+---
+
+## Local Setup
+
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+2. **Configure environment variables:** Copy `.env.example` to `.env` and fill in your keys:
+   - `VITE_GEMINI_API_KEY`
+   - `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`
+   - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+   - *(Vercel server-only)* `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` (optional)
+3. **Apply Supabase SQL files** (in order) in Supabase SQL Editor:
+   1. `supabase/schema.sql`
+   2. `supabase/security_migration.sql`
+   3. `supabase/storage_and_sla.sql`
+   4. `supabase/lockdown_rls.sql`
+4. **Run locally:**
+   ```bash
+   npm run dev
+   ```
+   *(For full `/api/*` serverless testing locally, run `npx vercel dev`.)*
