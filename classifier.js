@@ -116,33 +116,42 @@ Return ONLY valid JSON (no markdown):
 Student Query: "${text}"`;
 
 async function callGeminiModel(model, apiKey, text) {
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: TRIAGE_PROMPT(text) }] }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-        },
-      }),
+  const controller =
+    typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 6000) : null;
+
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller?.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: TRIAGE_PROMPT(text) }] }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json",
+          },
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(`Gemini ${model} HTTP ${response.status}`);
     }
-  );
 
-  if (!response.ok) {
-    throw new Error(`Gemini ${model} HTTP ${response.status}`);
+    const data = await response.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const cleaned = rawText.replace(/```json|```/g, "").trim();
+    const parsed = JSON.parse(cleaned);
+    if (!parsed?.category || !parsed?.severity) {
+      throw new Error("Incomplete Gemini JSON");
+    }
+    return parsed;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-
-  const data = await response.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-  const cleaned = rawText.replace(/```json|```/g, "").trim();
-  const parsed = JSON.parse(cleaned);
-  if (!parsed?.category || !parsed?.severity) {
-    throw new Error("Incomplete Gemini JSON");
-  }
-  return parsed;
 }
 
 const MODEL_CHAIN = [
@@ -161,8 +170,10 @@ export async function classifyQuery(text) {
       (process.env?.GEMINI_API_KEY || process.env?.VITE_GEMINI_API_KEY)) ||
     "";
   const ruleCheck = keywordClassify(text);
+  const isBrowserOffline =
+    typeof navigator !== "undefined" && navigator.onLine === false;
 
-  if (!apiKey) {
+  if (!apiKey || isBrowserOffline) {
     return ruleCheck;
   }
 

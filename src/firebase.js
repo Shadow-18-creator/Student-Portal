@@ -113,16 +113,26 @@ export async function getFirebaseAuthHeaders() {
 
 async function apiRequest(path, method, body) {
   const headers = await getFirebaseAuthHeaders();
-  const res = await fetch(path, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(json.error || `API ${method} ${path} failed (${res.status})`);
+  const controller =
+    typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+  try {
+    const res = await fetch(path, {
+      method,
+      headers,
+      signal: controller?.signal,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(
+        json.error || `API ${method} ${path} failed (${res.status})`
+      );
+    }
+    return json;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  return json;
 }
 
 if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
@@ -351,6 +361,9 @@ export async function signOutUser() {
 // --- User Profile Helpers (Auto-Retrieval Source) ---
 export async function getUserProfile(uid) {
   if (!uid) return null;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return await decryptLocalJson(PROFILE_CACHE_PREFIX + uid, null);
+  }
   try {
     let profile = null;
     if (isSupabaseConfigured) {

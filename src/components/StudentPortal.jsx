@@ -81,7 +81,11 @@ export default function StudentPortal({
     setIsSubmitting(true);
 
     try {
-      await executeRecaptcha("SUBMIT_QUERY");
+      const onlineNow =
+        typeof navigator === "undefined" || navigator.onLine !== false;
+      if (onlineNow) {
+        await executeRecaptcha("SUBMIT_QUERY");
+      }
       // 1. Classify query using AI / Rule Engine
       const classification = await classifyQuery(trimmedQuery);
       const matchedKey =
@@ -90,10 +94,11 @@ export default function StudentPortal({
           : null;
       const matchedDept = matchedKey ? DEPARTMENTS[matchedKey] : null;
 
-      // 2. Auto-retrieve query raiser's profile data from the database
+      // 2. Auto-retrieve query raiser's profile data (instant local fallback when offline)
       const dbProfile =
-        (authUser?.uid ? await getUserProfile(authUser.uid) : null) ||
-        userProfile;
+        (onlineNow && authUser?.uid
+          ? await getUserProfile(authUser.uid)
+          : null) || userProfile;
 
       const formattedStudentName = dbProfile
         ? `${dbProfile.name} (${dbProfile.year} ${dbProfile.branch} · ${dbProfile.section}, Roll: ${dbProfile.rollNumber})`
@@ -149,7 +154,8 @@ export default function StudentPortal({
       const finalCategory = saved?.category || newTicket.category;
       const finalDept = DEPARTMENTS[finalCategory] || matchedDept;
       const isOffline =
-        typeof navigator !== "undefined" && !navigator.onLine;
+        Boolean(saved?.pendingSync) ||
+        (typeof navigator !== "undefined" && navigator.onLine === false);
       const smsBody = formatOfflineSmsBody({
         category: finalCategory,
         severity: saved?.severity || newTicket.severity,
