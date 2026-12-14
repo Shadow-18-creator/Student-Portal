@@ -19,7 +19,7 @@ import StudentPortal from "./components/StudentPortal.jsx";
 import DepartmentSection from "./components/DepartmentSection.jsx";
 import LeaderboardSection from "./components/LeaderboardSection.jsx";
 import AnalyticsSection from "./components/AnalyticsSection.jsx";
-import EmergencyModal from "./components/EmergencyModal.jsx";
+import EmergencyModal, { EmergencyDirectorySection } from "./components/EmergencyModal.jsx";
 
 const NOTIFS_KEY = "student_portal_notifications";
 
@@ -496,6 +496,19 @@ export default function App() {
                   <span>Analytics</span>
                 </button>
 
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("EMERGENCY")}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all ${
+                    activeTab === "EMERGENCY"
+                      ? "bg-rose-600 text-white shadow-sm ring-1 ring-rose-500"
+                      : "bg-rose-50/80 text-rose-700 hover:bg-rose-100/80"
+                  }`}
+                >
+                  <span>🚨</span>
+                  <span>Emergency</span>
+                </button>
+
                 {departmentList.map((dept) => {
                   const isUnlocked = Boolean(unlockedDepts[dept.key]);
                   const isActive = activeTab === dept.key;
@@ -564,6 +577,8 @@ export default function App() {
             />
           ) : activeTab === "ANALYTICS" ? (
             <AnalyticsSection tickets={tickets} />
+          ) : activeTab === "EMERGENCY" ? (
+            <EmergencyDirectorySection />
           ) : (
             <DepartmentSection
               key={activeTab}

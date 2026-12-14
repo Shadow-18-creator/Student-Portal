@@ -168,3 +168,95 @@ export default function EmergencyModal({ isOpen, onClose }) {
     </div>
   );
 }
+
+export function EmergencyDirectorySection() {
+  const groups = Object.values(EMERGENCY_GROUPS);
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-rose-200/80 bg-white/95 p-6 shadow-[0_8px_28px_-10px_rgba(15,23,42,0.09)] ring-1 ring-white">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">
+          <span>🚨</span>
+          <span>Available Offline &amp; Online</span>
+        </span>
+        <h2 className="mt-2 text-xl font-bold text-slate-900">
+          Emergency Helplines Directory
+        </h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Tap any number below to call immediately—both Toll-Free National
+          numbers and Campus / Local emergency contacts.
+        </p>
+
+        <div className="mt-5 space-y-5">
+          {groups.map((group) => (
+            <section
+              key={group.key}
+              className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4"
+            >
+              <h3 className="text-sm font-bold text-slate-900">
+                {group.title}
+              </h3>
+              <p className="text-xs text-slate-500">{group.subtitle}</p>
+
+              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-rose-700">
+                    Toll-Free Numbers
+                  </p>
+                  <div className="space-y-2">
+                    {group.tollFree.map((item) => (
+                      <a
+                        key={`${item.label}-${item.number}`}
+                        href={`tel:${item.number.replace(/[^+\d]/g, "")}`}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-2xs transition hover:border-rose-300 hover:bg-rose-50/40"
+                      >
+                        <div>
+                          <p className="font-semibold text-slate-900">
+                            {item.label}
+                          </p>
+                          <p className="text-[10px] text-slate-500">
+                            {item.note}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-lg bg-rose-600 px-2.5 py-1 font-mono font-bold text-white">
+                          📞 {item.number}
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+                    Campus &amp; Local Numbers
+                  </p>
+                  <div className="space-y-2">
+                    {group.local.map((item) => (
+                      <a
+                        key={`${item.label}-${item.number}`}
+                        href={`tel:${item.number.replace(/[^+\d]/g, "")}`}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-50/40"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-900">
+                            {item.label}
+                          </p>
+                          <p className="truncate text-[10px] text-slate-500">
+                            {item.note}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-lg bg-slate-800 px-2.5 py-1 font-mono font-semibold text-white">
+                          📞 {item.number}
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
