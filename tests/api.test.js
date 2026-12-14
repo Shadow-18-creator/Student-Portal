@@ -643,5 +643,7 @@ describe("Offline SMS Intake & Student Verification Endpoint (/api/sms-intake)",
     expect(resRaise.body.matchedProfile.rollNumber).toBe("21CSE04");
     expect(raisedTicket.student_uid).toBe("student-uid-21");
     expect(raisedTicket.student_email).toBe("aarav@college.edu");
+    expect(raisedTicket.remark).toBe("");
+    expect(JSON.stringify(raisedTicket.timeline)).not.toContain("9876543210");
   });
 });

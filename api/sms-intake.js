@@ -57,6 +57,62 @@ async function findStudentByPhone(supabase, senderPhone) {
   );
 }
 
+/**
+ * Restructures an SMS-originated ticket to match the exact schema and
+ * public-visibility rules of normal student-raised tickets (no phone/PII in
+ * public remark, timeline, or student_name).
+ */
+function buildStandardTicketRow({
+  ticketId,
+  prof,
+  queryText,
+  aiResult,
+  category,
+  severity,
+  slaHours,
+  createdAt,
+}) {
+  const summary = String(aiResult?.summary || queryText).slice(0, 120);
+  const source = String(aiResult?.source || "Smart Rule Engine");
+  return {
+    id: ticketId,
+    student_uid: prof?.uid || null,
+    student_name: prof
+      ? `${prof.name} (${prof.year} ${prof.branch} · ${prof.section}, Roll: ${prof.roll_number})`
+      : "Campus Student",
+    student_email: prof?.college_email || "",
+    student_profile: prof
+      ? {
+          name: prof.name,
+          collegeEmail: prof.college_email,
+          branch: prof.branch,
+          year: prof.year,
+          section: prof.section,
+          rollNumber: prof.roll_number,
+          phoneNumber: "",
+        }
+      : null,
+    query_text: queryText,
+    summary,
+    category,
+    severity,
+    status: "Open",
+    upvotes: 0,
+    voted_by: [],
+    remark: "",
+    attachment: null,
+    rating: null,
+    source,
+    timeline: [
+      {
+        action: `Ticket created & routed to ${category} (SLA: ${slaHours}h)`,
+        at: createdAt,
+      },
+    ],
+    created_at: createdAt,
+  };
+}
+
 export default async function handler(req, res) {
   const supabase = getServiceSupabase();
 
@@ -275,51 +331,19 @@ export default async function handler(req, res) {
         ? aiResult.severity
         : "Medium";
       const slaHours = DEPARTMENTS[category]?.slaHours ?? 24;
-      const summary = String(aiResult?.summary || smsItem.query_text).slice(
-        0,
-        120
-      );
-      const source = `${aiResult?.source || "Smart Rule Engine"} (SMS Intake)`;
       const createdAt = new Date().toISOString();
       const ticketId = `TKT-${crypto.randomUUID()}`;
 
-      const ticketRow = {
-        id: ticketId,
-        student_uid: prof?.uid || null,
-        student_name: prof
-          ? `${prof.name} (${prof.year} ${prof.branch} · ${prof.section}, Roll: ${prof.roll_number})`
-          : `Unverified SMS (${smsItem.sender_phone})`,
-        student_email: prof?.college_email || "",
-        student_profile: prof
-          ? {
-              name: prof.name,
-              collegeEmail: prof.college_email,
-              branch: prof.branch,
-              year: prof.year,
-              section: prof.section,
-              rollNumber: prof.roll_number,
-              phoneNumber: "",
-            }
-          : null,
-        query_text: smsItem.query_text,
-        summary,
+      const ticketRow = buildStandardTicketRow({
+        ticketId,
+        prof,
+        queryText: smsItem.query_text,
+        aiResult,
         category,
         severity,
-        status: "Open",
-        upvotes: 0,
-        voted_by: [],
-        remark: `[SMS INTAKE] Received from ${smsItem.sender_phone} & verified by ${verified.email || "Admin"}`,
-        attachment: null,
-        rating: null,
-        source,
-        timeline: [
-          {
-            action: `Offline SMS received on ${smsItem.department} & re-evaluated online -> ${category} (${severity}, SLA: ${slaHours}h)`,
-            at: createdAt,
-          },
-        ],
-        created_at: createdAt,
-      };
+        slaHours,
+        createdAt,
+      });
 
       const { error: insErr } = await supabase.from("tickets").insert(ticketRow);
       if (insErr) return res.status(500).json({ error: insErr.message });
@@ -352,7 +376,7 @@ export default async function handler(req, res) {
         category,
         severity,
         slaHours,
-        source,
+        source: ticketRow.source,
         matchedProfile: prof
           ? {
               uid: prof.uid,
@@ -400,48 +424,19 @@ export default async function handler(req, res) {
         ? aiResult.severity
         : "Medium";
       const slaHours = DEPARTMENTS[category]?.slaHours ?? 24;
-      const summary = String(aiResult?.summary || queryText).slice(0, 120);
-      const source = `${aiResult?.source || "Smart Rule Engine"} (Admin SMS Raiser)`;
       const createdAt = new Date().toISOString();
       const ticketId = `TKT-${crypto.randomUUID()}`;
 
-      const ticketRow = {
-        id: ticketId,
-        student_uid: prof?.uid || null,
-        student_name: prof
-          ? `${prof.name} (${prof.year} ${prof.branch} · ${prof.section}, Roll: ${prof.roll_number})`
-          : `Unverified SMS (${senderPhone})`,
-        student_email: prof?.college_email || "",
-        student_profile: prof
-          ? {
-              name: prof.name,
-              collegeEmail: prof.college_email,
-              branch: prof.branch,
-              year: prof.year,
-              section: prof.section,
-              rollNumber: prof.roll_number,
-              phoneNumber: "",
-            }
-          : null,
-        query_text: queryText,
-        summary,
+      const ticketRow = buildStandardTicketRow({
+        ticketId,
+        prof,
+        queryText,
+        aiResult,
         category,
         severity,
-        status: "Open",
-        upvotes: 0,
-        voted_by: [],
-        remark: `[ADMIN SMS RAISER] Raised from ${senderPhone} by ${verified.email || "Admin"}`,
-        attachment: null,
-        rating: null,
-        source,
-        timeline: [
-          {
-            action: `Admin raised from SMS (${senderPhone}) & AI classified -> ${category} (${severity}, SLA: ${slaHours}h)`,
-            at: createdAt,
-          },
-        ],
-        created_at: createdAt,
-      };
+        slaHours,
+        createdAt,
+      });
 
       const { error: insErr } = await supabase.from("tickets").insert(ticketRow);
       if (insErr) return res.status(500).json({ error: insErr.message });
@@ -476,8 +471,8 @@ export default async function handler(req, res) {
         category,
         severity,
         slaHours,
-        summary,
-        source,
+        summary: ticketRow.summary,
+        source: ticketRow.source,
         matchedProfile: prof
           ? {
               uid: prof.uid,
