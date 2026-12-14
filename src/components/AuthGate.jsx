@@ -2,23 +2,29 @@ import { useState } from "react";
 import {
   isFirebaseConfigured,
   registerWithEmail,
+  sendEmailSignInLink,
   signInWithEmail,
 } from "../firebase.js";
 
 export default function AuthGate() {
-  const [mode, setMode] = useState("signin"); // "signin" | "signup"
+  const [mode, setMode] = useState("signin"); // "signin" | "signup" | "link"
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [linkSent, setLinkSent] = useState("");
 
   async function handleSubmit(e) {
     e.preventDefault();
     if (loading) return;
 
     const trimmedEmail = email.trim();
-    if (!trimmedEmail || !password) {
-      setError("Please enter both your College Email ID and password.");
+    if (!trimmedEmail) {
+      setError("Please enter your College Outlook Email ID.");
+      return;
+    }
+    if (mode !== "link" && !password) {
+      setError("Please enter your password.");
       return;
     }
     if (mode === "signup" && password.length < 6) {
@@ -27,9 +33,15 @@ export default function AuthGate() {
     }
 
     setError("");
+    setLinkSent("");
     setLoading(true);
     try {
-      if (mode === "signup") {
+      if (mode === "link") {
+        await sendEmailSignInLink(trimmedEmail);
+        setLinkSent(
+          `Sign-in link sent to ${trimmedEmail}. Open the link from your inbox to sign in.`
+        );
+      } else if (mode === "signup") {
         await registerWithEmail(trimmedEmail, password);
       } else {
         await signInWithEmail(trimmedEmail, password);
@@ -41,10 +53,16 @@ export default function AuthGate() {
         code === "auth/operation-not-allowed"
       ) {
         setError(
-          "Email/Password sign-in is not enabled yet. In Firebase Console -> Authentication -> Sign-in method, enable Email/Password and click Save."
+          "Email/Password (or Email Link) sign-in is not enabled yet. In Firebase Console -> Authentication -> Sign-in method, enable Email/Password (and Email link if using passwordless) and click Save."
         );
-      } else if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
-        setError("Invalid email or password. If this is your first time, switch to Create Account.");
+      } else if (
+        code === "auth/invalid-credential" ||
+        code === "auth/wrong-password" ||
+        code === "auth/user-not-found"
+      ) {
+        setError(
+          "Invalid email or password. If this is your first time, switch to Create Account or use Email Link."
+        );
       } else if (code === "auth/email-already-in-use") {
         setError("An account with this email already exists. Switch to Sign In.");
       } else if (code === "auth/weak-password") {
@@ -83,13 +101,14 @@ export default function AuthGate() {
             </div>
           )}
 
-          {/* Sign In / Create Account Switcher */}
-          <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl border border-slate-200/70 bg-slate-100/75 p-1">
+          {/* Sign In / Create Account / Email Link Switcher */}
+          <div className="mb-5 grid grid-cols-3 gap-1 rounded-xl border border-slate-200/70 bg-slate-100/75 p-1">
             <button
               type="button"
               onClick={() => {
                 setMode("signin");
                 setError("");
+                setLinkSent("");
               }}
               className={`cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition ${
                 mode === "signin"
@@ -104,6 +123,7 @@ export default function AuthGate() {
               onClick={() => {
                 setMode("signup");
                 setError("");
+                setLinkSent("");
               }}
               className={`cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition ${
                 mode === "signup"
@@ -112,6 +132,21 @@ export default function AuthGate() {
               }`}
             >
               Create Account
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("link");
+                setError("");
+                setLinkSent("");
+              }}
+              className={`cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition ${
+                mode === "link"
+                  ? "bg-white text-indigo-700 shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Email Link
             </button>
           </div>
 
@@ -137,26 +172,28 @@ export default function AuthGate() {
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="auth-password"
-                className="mb-1.5 block text-xs font-medium text-slate-700"
-              >
-                Password <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="auth-password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (error) setError("");
-                }}
-                placeholder="Minimum 6 characters"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-inner placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
-              />
-            </div>
+            {mode !== "link" && (
+              <div>
+                <label
+                  htmlFor="auth-password"
+                  className="mb-1.5 block text-xs font-medium text-slate-700"
+                >
+                  Password <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="auth-password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (error) setError("");
+                  }}
+                  placeholder="Minimum 6 characters"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-inner placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
+                />
+              </div>
+            )}
 
             {error && (
               <p
@@ -167,15 +204,28 @@ export default function AuthGate() {
               </p>
             )}
 
+            {linkSent && (
+              <p
+                role="status"
+                className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800"
+              >
+                {linkSent}
+              </p>
+            )}
+
             <button
               type="submit"
               disabled={loading}
               className="w-full cursor-pointer rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-600 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading
-                ? mode === "signup"
+                ? mode === "link"
+                  ? "Sending Link..."
+                  : mode === "signup"
                   ? "Creating Account..."
                   : "Signing In..."
+                : mode === "link"
+                ? "Send Sign-In Link"
                 : mode === "signup"
                 ? "Create Account & Continue"
                 : "Sign In"}

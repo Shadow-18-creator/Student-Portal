@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { DEPARTMENTS } from "../department.js";
 import {
+  completeEmailLinkSignIn,
   createTicketInDb,
   getUserProfile,
   signOutUser,
@@ -40,6 +41,13 @@ export default function App() {
   const [showNotifs, setShowNotifs] = useState(false);
   const [activeTab, setActiveTab] = useState("STUDENT");
   const [unlockedDepts, setUnlockedDepts] = useState({});
+
+  // Complete Firebase Email Link sign-in if redirected from inbox
+  useEffect(() => {
+    completeEmailLinkSignIn().catch((err) => {
+      console.error("Email link sign-in error:", err);
+    });
+  }, []);
 
   // Subscribe to Auth State
   useEffect(() => {

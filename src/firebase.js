@@ -4,6 +4,9 @@ import {
   OAuthProvider,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  sendSignInLinkToEmail,
+  isSignInWithEmailLink,
+  signInWithEmailLink,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
@@ -142,6 +145,40 @@ export async function registerWithEmail(emailInput, password) {
     return result.user;
   }
   return signInWithEmail(email, password);
+}
+
+
+const EMAIL_FOR_SIGNIN_KEY = "emailForSignIn";
+
+export async function sendEmailSignInLink(emailInput) {
+  const email = (emailInput || "").trim().toLowerCase();
+  if (isFirebaseConfigured && auth) {
+    const actionCodeSettings = {
+      url: window.location.origin,
+      handleCodeInApp: true,
+    };
+    await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+    window.localStorage.setItem(EMAIL_FOR_SIGNIN_KEY, email);
+    return;
+  }
+  // Local demo fallback signs in directly
+  return signInWithEmail(email, "demo123");
+}
+
+export async function completeEmailLinkSignIn() {
+  if (!isFirebaseConfigured || !auth) return null;
+  if (!isSignInWithEmailLink(auth, window.location.href)) return null;
+
+  let email = window.localStorage.getItem(EMAIL_FOR_SIGNIN_KEY);
+  if (!email) {
+    email = window.prompt("Please confirm your College Email ID to complete sign-in:");
+  }
+  if (!email) return null;
+
+  const result = await signInWithEmailLink(auth, email.trim(), window.location.href);
+  window.localStorage.removeItem(EMAIL_FOR_SIGNIN_KEY);
+  window.history.replaceState({}, document.title, window.location.pathname);
+  return result.user;
 }
 
 export async function signOutUser() {
