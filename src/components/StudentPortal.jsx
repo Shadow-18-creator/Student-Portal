@@ -38,10 +38,10 @@ export default function StudentPortal({
   const [statusFilter, setStatusFilter] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedTimelineId, setExpandedTimelineId] = useState(null);
-  const [visibleCount, setVisibleCount] = useState(12);
+  const [visibleCount, setVisibleCount] = useState(8);
 
   useEffect(() => {
-    setVisibleCount(12);
+    setVisibleCount(8);
   }, [searchQuery, statusFilter]);
 
   const liveEmergencyType = useMemo(
@@ -607,10 +607,10 @@ export default function StudentPortal({
               return (
                 <article
                   key={ticket.id}
-                  className={`flex flex-col justify-between rounded-xl border bg-white p-4 shadow-[0_4px_16px_-8px_rgba(15,23,42,0.08)] transition-all duration-150 hover:-translate-y-0.5 hover:border-slate-300/80 hover:shadow-[0_10px_24px_-10px_rgba(15,23,42,0.12)] sm:p-5 ${
+                  className={`cv-card flex flex-col justify-between rounded-xl border bg-white p-4 shadow-xs transition-colors duration-150 hover:border-slate-300 sm:p-5 ${
                     ticket.severity === "Critical"
-                      ? "border-slate-200/90 border-l-4 border-l-rose-500"
-                      : "border-slate-200/80"
+                      ? "border-slate-200 border-l-4 border-l-rose-500"
+                      : "border-slate-200"
                   }`}
                 >
                   <div>
@@ -770,7 +770,7 @@ export default function StudentPortal({
           <div className="mt-5 flex justify-center">
             <button
               type="button"
-              onClick={() => setVisibleCount((c) => c + 12)}
+              onClick={() => setVisibleCount((c) => c + 8)}
               className="cursor-pointer rounded-xl border border-slate-200/80 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition-all duration-150 hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700 active:scale-[0.98]"
             >
               Show More Tickets ({filteredTickets.length - visibleCount} remaining)

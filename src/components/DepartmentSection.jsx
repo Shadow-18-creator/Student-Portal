@@ -406,7 +406,7 @@ export default function DepartmentSection({
                 <article
                   key={ticket.id}
                   data-testid={`dept-ticket-${ticket.id}`}
-                  className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_12px_-6px_rgba(15,23,42,0.08)] transition hover:border-slate-300/80 hover:shadow-[0_6px_18px_-8px_rgba(15,23,42,0.12)]"
+                  className="cv-card rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition-colors hover:border-slate-300"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">

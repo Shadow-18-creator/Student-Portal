@@ -1,5 +1,4 @@
 import { initializeApp } from "firebase/app";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import {
   getAuth,
   OAuthProvider,
@@ -12,21 +11,6 @@ import {
   signInWithPopup,
   signOut,
 } from "firebase/auth";
-import {
-  arrayRemove,
-  arrayUnion,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  getFirestore,
-  increment,
-  onSnapshot,
-  orderBy,
-  query,
-  setDoc,
-  updateDoc,
-} from "firebase/firestore";
 import { INITIAL_TICKETS } from "../department.js";
 import { idbDeleteOutbox, idbGetAllOutbox, idbPutOutbox, idbSetMeta, registerBackgroundSync } from "./utils/offlineIdb.js";
 import { decryptLocalJson, encryptLocalJson } from "./utils/localCrypto.js";
@@ -60,25 +44,47 @@ export const isFirebaseConfigured = Boolean(
 
 let auth = null;
 let microsoftProvider = null;
-let db = null;
+let firebaseApp = null;
+let firestorePromise = null;
+
+async function loadFirestore() {
+  if (!firebaseApp) return null;
+  if (!firestorePromise) {
+    firestorePromise = import("firebase/firestore").then((fs) => ({
+      ...fs,
+      db: fs.getFirestore(firebaseApp),
+    }));
+  }
+  return firestorePromise;
+}
 
 if (isFirebaseConfigured) {
-  const app = initializeApp(firebaseConfig);
-  auth = getAuth(app);
+  firebaseApp = initializeApp(firebaseConfig);
+  auth = getAuth(firebaseApp);
   microsoftProvider = new OAuthProvider("microsoft.com");
   microsoftProvider.setCustomParameters({ prompt: "select_account" });
-  db = getFirestore(app);
-  try {
-    initializeAppCheck(app, {
-      provider: new ReCaptchaEnterpriseProvider("6Ldax0YuAAAAACNjEbV7YYySzlyBq5OEOhVj7Aa9"),
-      isTokenAutoRefreshEnabled: true,
-    });
-  } catch {
-    // Ignore App Check initialization errors in unsupported environments
+  if (typeof window !== "undefined") {
+    const initAppCheck = () => {
+      import("firebase/app-check")
+        .then(({ initializeAppCheck, ReCaptchaEnterpriseProvider }) => {
+          initializeAppCheck(firebaseApp, {
+            provider: new ReCaptchaEnterpriseProvider(
+              "6Ldax0YuAAAAACNjEbV7YYySzlyBq5OEOhVj7Aa9"
+            ),
+            isTokenAutoRefreshEnabled: true,
+          });
+        })
+        .catch(() => {});
+    };
+    if ("requestIdleCallback" in window) {
+      window.requestIdleCallback(initAppCheck, { timeout: 2500 });
+    } else {
+      setTimeout(initAppCheck, 1500);
+    }
   }
 }
 
-export { auth, db, microsoftProvider, fetchDepartmentPhones, runSlaEscalation, uploadTicketAttachment };
+export { auth, microsoftProvider, fetchDepartmentPhones, runSlaEscalation, uploadTicketAttachment };
 
 // --- Local fallback storage keys (used only when Firebase env vars are not set) ---
 const LOCAL_AUTH_KEY = "student_portal_local_auth";
@@ -216,11 +222,14 @@ export async function syncOfflineQueue() {
         } else {
           await createSupabaseTicket(cleanTicket);
         }
-      } else if (isFirebaseConfigured && db) {
-        await setDoc(doc(db, "tickets", cleanTicket.id), {
-          ...cleanTicket,
-          votedBy: cleanTicket.votedBy || [],
-        });
+      } else if (isFirebaseConfigured) {
+        const fs = await loadFirestore();
+        if (fs) {
+          await fs.setDoc(fs.doc(fs.db, "tickets", cleanTicket.id), {
+            ...cleanTicket,
+            votedBy: cleanTicket.votedBy || [],
+          });
+        }
       }
       await idbDeleteOutbox(cleanTicket.id);
       syncedList.push(cleanTicket);
@@ -388,9 +397,12 @@ export async function getUserProfile(uid) {
       } else {
         profile = await getSupabaseProfile(uid);
       }
-    } else if (isFirebaseConfigured && db) {
-      const snap = await getDoc(doc(db, "users", uid));
-      profile = snap.exists() ? snap.data() : null;
+    } else if (isFirebaseConfigured) {
+      const fs = await loadFirestore();
+      if (fs) {
+        const snap = await fs.getDoc(fs.doc(fs.db, "users", uid));
+        profile = snap.exists() ? snap.data() : null;
+      }
     } else {
       const users = readLocal(LOCAL_USERS_KEY, {});
       profile = users[uid] || null;
@@ -403,9 +415,12 @@ export async function getUserProfile(uid) {
 }
 
 async function _unused_getUserProfile_legacy(uid) {
-  if (isFirebaseConfigured && db) {
-    const snap = await getDoc(doc(db, "users", uid));
-    return snap.exists() ? snap.data() : null;
+  if (isFirebaseConfigured) {
+    const fs = await loadFirestore();
+    if (fs) {
+      const snap = await fs.getDoc(fs.doc(fs.db, "users", uid));
+      return snap.exists() ? snap.data() : null;
+    }
   }
   const users = readLocal(LOCAL_USERS_KEY, {});
   return users[uid] || null;
@@ -425,9 +440,12 @@ export async function saveUserProfile(uid, profile) {
     uid,
     updatedAt: new Date().toISOString(),
   };
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "users", uid), record, { merge: true });
-    return record;
+  if (isFirebaseConfigured) {
+    const fs = await loadFirestore();
+    if (fs) {
+      await fs.setDoc(fs.doc(fs.db, "users", uid), record, { merge: true });
+      return record;
+    }
   }
   const users = readLocal(LOCAL_USERS_KEY, {});
   users[uid] = record;
@@ -497,24 +515,35 @@ export function subscribeTickets(callback) {
       unsub();
     };
   }
-  if (isFirebaseConfigured && db) {
-    const q = query(collection(db, "tickets"), orderBy("createdAt", "desc"));
-    return onSnapshot(q, async (snapshot) => {
-      if (snapshot.empty) {
-        // Seed initial tickets once if collection is empty
-        const existing = await getDocs(collection(db, "tickets"));
-        if (existing.empty) {
-          await Promise.all(
-            INITIAL_TICKETS.map((t) =>
-              setDoc(doc(db, "tickets", t.id), { ...t, votedBy: [] })
-            )
-          );
-          return;
+  if (isFirebaseConfigured) {
+    let unsub = null;
+    let cancelled = false;
+    loadFirestore().then((fs) => {
+      if (cancelled || !fs) return;
+      const q = fs.query(
+        fs.collection(fs.db, "tickets"),
+        fs.orderBy("createdAt", "desc")
+      );
+      unsub = fs.onSnapshot(q, async (snapshot) => {
+        if (snapshot.empty) {
+          const existing = await fs.getDocs(fs.collection(fs.db, "tickets"));
+          if (existing.empty) {
+            await Promise.all(
+              INITIAL_TICKETS.map((t) =>
+                fs.setDoc(fs.doc(fs.db, "tickets", t.id), { ...t, votedBy: [] })
+              )
+            );
+            return;
+          }
         }
-      }
-      const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-      callback(list);
+        const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        callback(list);
+      });
     });
+    return () => {
+      cancelled = true;
+      if (unsub) unsub();
+    };
   }
 
   const initial = readLocal(LOCAL_TICKETS_KEY, null);
@@ -530,7 +559,7 @@ export function subscribeTickets(callback) {
 
 export async function createTicketInDb(ticket) {
   const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-  if (isOffline && (isSupabaseConfigured || (isFirebaseConfigured && db))) {
+  if (isOffline && (isSupabaseConfigured || isFirebaseConfigured)) {
     return await queueTicketOffline(ticket);
   }
   try {
@@ -542,18 +571,21 @@ export async function createTicketInDb(ticket) {
       }
       return await createSupabaseTicket(ticket);
     }
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "tickets", ticket.id), {
-      ...ticket,
-      votedBy: ticket.votedBy || [],
-    });
-    return;
-  }
+    if (isFirebaseConfigured) {
+      const fs = await loadFirestore();
+      if (fs) {
+        await fs.setDoc(fs.doc(fs.db, "tickets", ticket.id), {
+          ...ticket,
+          votedBy: ticket.votedBy || [],
+        });
+        return;
+      }
+    }
     const current = readLocal(LOCAL_TICKETS_KEY, INITIAL_TICKETS);
     writeLocal(LOCAL_TICKETS_KEY, [ticket, ...current]);
     window.dispatchEvent(new Event("local-tickets-change"));
   } catch (err) {
-    if (isSupabaseConfigured || (isFirebaseConfigured && db)) {
+    if (isSupabaseConfigured || isFirebaseConfigured) {
       return await queueTicketOffline(ticket);
     }
     throw err;
@@ -578,9 +610,12 @@ export async function updateTicketInDb(ticketId, updates, adminAuth = null) {
     }
     return updateSupabaseTicket(ticketId, updates);
   }
-  if (isFirebaseConfigured && db) {
-    await updateDoc(doc(db, "tickets", ticketId), updates);
-    return;
+  if (isFirebaseConfigured) {
+    const fs = await loadFirestore();
+    if (fs) {
+      await fs.updateDoc(fs.doc(fs.db, "tickets", ticketId), updates);
+      return;
+    }
   }
   const current = readLocal(LOCAL_TICKETS_KEY, INITIAL_TICKETS);
   const next = current.map((t) =>
@@ -602,12 +637,15 @@ export async function toggleTicketVoteInDb(ticketId, uid, alreadyVoted) {
     }
     return toggleSupabaseVote(ticketId, uid, alreadyVoted);
   }
-  if (isFirebaseConfigured && db) {
-    await updateDoc(doc(db, "tickets", ticketId), {
-      upvotes: increment(alreadyVoted ? -1 : 1),
-      votedBy: alreadyVoted ? arrayRemove(uid) : arrayUnion(uid),
-    });
-    return;
+  if (isFirebaseConfigured) {
+    const fs = await loadFirestore();
+    if (fs) {
+      await fs.updateDoc(fs.doc(fs.db, "tickets", ticketId), {
+        upvotes: fs.increment(alreadyVoted ? -1 : 1),
+        votedBy: alreadyVoted ? fs.arrayRemove(uid) : fs.arrayUnion(uid),
+      });
+      return;
+    }
   }
   const current = readLocal(LOCAL_TICKETS_KEY, INITIAL_TICKETS);
   const next = current.map((t) => {

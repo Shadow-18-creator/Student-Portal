@@ -370,12 +370,7 @@ export default function App() {
     await signOutUser();
   }
 
-  const backgroundLayer = (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(circle_at_15%_10%,rgba(125,211,252,0.28),transparent_42%),radial-gradient(circle_at_85%_12%,rgba(165,180,252,0.22),transparent_40%),linear-gradient(180deg,#dbeafe_0%,#eff6ff_45%,#f8fafc_100%)] dark:bg-[radial-gradient(circle_at_15%_10%,rgba(56,189,248,0.12),transparent_42%),radial-gradient(circle_at_85%_12%,rgba(99,102,241,0.14),transparent_40%),linear-gradient(180deg,#090d16_0%,#0f172a_52%,#111827_100%)]"
-    />
-  );
+  const backgroundLayer = null;
 
   // 1. Auth Loading
   if (authUser === undefined || (authUser && userProfile === undefined)) {
@@ -470,7 +465,7 @@ export default function App() {
       {backgroundLayer}
 
       <div className="relative z-10 min-h-screen">
-        <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 shadow-[0_4px_24px_-10px_rgba(15,23,42,0.10)] backdrop-blur-md">
+        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white shadow-xs">
           <div className="mx-auto max-w-7xl px-3.5 sm:px-6 lg:px-8">
             {/* Top Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 py-3 sm:gap-3 sm:py-3.5">
