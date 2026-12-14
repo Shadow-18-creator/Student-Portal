@@ -8,19 +8,22 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.js",
       registerType: "autoUpdate",
       manifest: {
         name: "Student Portal — Query Raising & Segregation",
         short_name: "Student Portal",
-        description: "Offline-capable campus query raising and department segregation portal",
+        description:
+          "Offline-capable campus query raising and department segregation portal",
         theme_color: "#6366f1",
         background_color: "#f8fafc",
         display: "standalone",
       },
-      workbox: {
+      injectManifest: {
         globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-        navigateFallback: "/index.html",
       },
     }),
   ],
