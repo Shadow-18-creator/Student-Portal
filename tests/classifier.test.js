@@ -33,22 +33,29 @@ describe("Smart Rule Engine & Emergency Detection", () => {
     expect(res.severity).toBe("High");
   });
 
-  it("detects MEDICAL, FIRE, and POLICE emergency types and routes ambulance to HOSTEL", () => {
+  it("detects MEDICAL, FIRE, and POLICE emergency types and routes medical/disciplinary queries", () => {
     const med = keywordClassify("Student fainted and bleeding in hostel, need emergency medical ambulance");
-    expect(med.category).toBe("HOSTEL");
+    expect(med.category).toBe("MEDICAL");
     expect(med.severity).toBe("Critical");
     expect(med.emergencyType).toBe("MEDICAL");
 
+    const disc = keywordClassify("Ragging and assault near gate, call police");
+    expect(disc.category).toBe("DISCIPLINARY");
+    expect(disc.severity).toBe("Critical");
+    expect(disc.emergencyType).toBe("POLICE");
+
     expect(detectEmergencyType("Smoke and fire in electrical room")).toBe("FIRE");
-    expect(detectEmergencyType("Ragging and harassment threat near gate, call police")).toBe("POLICE");
     expect(detectEmergencyType("My bone got broken after falling on stairs")).toBe("MEDICAL");
-    expect(keywordClassify("My bone got broken in hostel").severity).toBe("Critical");
+    const brokenBone = keywordClassify("My bone got broken in hostel");
+    expect(brokenBone.category).toBe("MEDICAL");
+    expect(brokenBone.severity).toBe("Critical");
   });
 
-  it("routes diversified IT, EXAM, HOSTEL, and MAINTENANCE keywords accurately", () => {
+  it("routes diversified IT (docs/portal), EXAM (academic/teachers), HOSTEL, and MAINTENANCE keywords", () => {
     expect(keywordClassify("Outlook 2FA OTP login error on ERP portal").category).toBe("IT");
-    expect(keywordClassify("Need provisional bonafide and marksheet revaluation").category).toBe("EXAM");
+    expect(keywordClassify("Roll number not assigned and document submission error on college portal").category).toBe("IT");
+    expect(keywordClassify("Need marksheet revaluation and teacher internal marks update").category).toBe("EXAM");
     expect(keywordClassify("Outpass gate pass and bedbug issue in hostel").category).toBe("HOSTEL");
-    expect(keywordClassify("Geyser MCB tripping and washroom drain blocked").category).toBe("MAINTENANCE");
+    expect(keywordClassify("Geyser MCB tripping and washroom drain cleaning repair").category).toBe("MAINTENANCE");
   });
 });

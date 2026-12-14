@@ -36,6 +36,8 @@ begin
   elsif p_dept = 'HOSTEL' and p_passcode = 'HOS813' then valid := true;
   elsif p_dept = 'EXAM' and p_passcode = 'EXM813' then valid := true;
   elsif p_dept = 'MAINTENANCE' and p_passcode = 'MNT813' then valid := true;
+  elsif p_dept = 'DISCIPLINARY' and p_passcode = 'DSC813' then valid := true;
+  elsif p_dept = 'MEDICAL' and p_passcode = 'MED813' then valid := true;
   end if;
 
   if not valid then

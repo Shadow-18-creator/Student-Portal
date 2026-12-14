@@ -12,13 +12,13 @@ export const EMERGENCY_GROUPS = {
     local: [
       {
         label: "Campus Medical Center",
-        number: "+91-0000-000108",
-        note: "Health Room, Ground Floor (update with campus number)",
+        number: "+91-9259053184",
+        note: "Health Room, Ground Floor (Dr. M. Kapoor)",
       },
       {
         label: "Nearest Hospital Emergency",
-        number: "+91-0000-000102",
-        note: "24x7 Casualty & Trauma Desk (update with local hospital)",
+        number: "+91-9259053184",
+        note: "24x7 Casualty & Trauma Desk",
       },
     ],
   },
@@ -34,12 +34,12 @@ export const EMERGENCY_GROUPS = {
     local: [
       {
         label: "Campus Estate & Fire Safety",
-        number: "+91-9045523474",
+        number: "+91-9259053184",
         note: "Maintenance Yard, Gate 2 (Mr. K. Das)",
       },
       {
         label: "Campus Main Gate Security",
-        number: "+91-0000-000100",
+        number: "+91-9259053184",
         note: "24x7 Security Control Room",
       },
     ],
@@ -62,12 +62,12 @@ export const EMERGENCY_GROUPS = {
     local: [
       {
         label: "Campus Security Control",
-        number: "+91-0000-000100",
+        number: "+91-9259053184",
         note: "Main Gate Security Desk",
       },
       {
         label: "Chief Warden / Dean Emergency",
-        number: "+91-0000-000112",
+        number: "+91-9259053184",
         note: "Hostel Block 1 / Admin Building",
       },
     ],

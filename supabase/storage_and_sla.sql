@@ -51,6 +51,8 @@ begin
       and escalated_at is null
   loop
     sla_h := case rec.category
+      when 'MEDICAL' then 1
+      when 'DISCIPLINARY' then 2
       when 'EXAM' then 4
       when 'HOSTEL' then 6
       when 'MAINTENANCE' then 8

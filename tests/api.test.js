@@ -565,7 +565,7 @@ describe("Offline SMS Intake & Student Verification Endpoint (/api/sms-intake)",
         method: "POST",
         headers: {},
         query: { secret: "twilio-test-secret" },
-        body: "From=%2B919876543210&To=%2B919045523474&Body=%5BSP-SMS%7CHOSTEL%7CHigh%5D+Water+leak+in+Hostel+B",
+        body: "From=%2B919876543210&To=%2B919259053184&Body=%5BSP-SMS%7CHOSTEL%7CHigh%5D+Water+leak+in+Hostel+B",
       },
       resWebhook
     );

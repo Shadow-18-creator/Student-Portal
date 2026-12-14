@@ -89,12 +89,20 @@ describe("Leaderboard, SLA, and Duplicate Detection", () => {
   });
 
   it("ensures every department has required POC, email, pocPhone, passcode, and slaHours", () => {
-    for (const key of ["IT", "HOSTEL", "EXAM", "MAINTENANCE", "DEAN"]) {
+    for (const key of [
+      "IT",
+      "HOSTEL",
+      "EXAM",
+      "MAINTENANCE",
+      "DISCIPLINARY",
+      "MEDICAL",
+      "DEAN",
+    ]) {
       const dept = DEPARTMENTS[key];
       expect(dept).toBeDefined();
       expect(dept.pocName).toBeTruthy();
       expect(dept.email).toContain("@college.edu");
-      expect(dept.pocPhone).toMatch(/^\+?\d{10,15}$/);
+      expect(dept.pocPhone).toBe("+919259053184");
       expect(dept.passcode).toBeTruthy();
       expect(dept.slaHours).toBeGreaterThan(0);
     }
