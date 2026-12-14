@@ -15,7 +15,6 @@ import {
   toggleTicketVoteInDb,
   updateTicketInDb,
 } from "./firebase.js";
-import CloudSky from "./components/CloudSky.jsx";
 import AuthGate from "./components/AuthGate.jsx";
 import ProfileSetup from "./components/ProfileSetup.jsx";
 import StudentPortal from "./components/StudentPortal.jsx";
@@ -313,23 +312,8 @@ export default function App() {
   const backgroundLayer = (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-    >
-      <CloudSky
-        background="#8AB8EE"
-        baseColor="#E3EFFB"
-        accentColor="#FFFFFF"
-        style={{
-          position: "absolute",
-          inset: 0,
-          width: "100%",
-          height: "100%",
-          minWidth: 0,
-          minHeight: 0,
-        }}
-      />
-      <div className="absolute inset-0 bg-white/20" />
-    </div>
+      className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#9EC5F3] via-[#D8E9FA] to-[#F2F7FD]"
+    />
   );
 
   // 1. Auth Loading
