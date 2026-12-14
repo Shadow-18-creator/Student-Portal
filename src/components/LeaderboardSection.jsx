@@ -526,7 +526,7 @@ export default function LeaderboardSection({
                   <p className="text-xs text-slate-700">
                     Student Contact:{" "}
                     <a
-                      href={	el:}
+                      href={`tel:${selectedTicket.studentPhone.replace(/[^+\d]/g, "")}`}
                       className="font-semibold text-indigo-600 hover:underline"
                     >
                       📞 {selectedTicket.studentPhone}
