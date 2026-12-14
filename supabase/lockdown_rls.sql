@@ -48,3 +48,7 @@ grant select on public.public_tickets to anon, authenticated;
 -- 3. Private contacts: no direct anon access at all
 drop policy if exists "Allow insert private contact" on public.ticket_private_contacts;
 revoke all on public.ticket_private_contacts from anon, authenticated;
+
+-- 4. Ensure service_role retains full server-side privileges
+grant select, insert, update, delete on public.profiles, public.tickets, public.ticket_private_contacts to service_role;
+grant select on public.public_tickets to service_role;

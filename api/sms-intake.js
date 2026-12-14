@@ -47,7 +47,10 @@ async function findStudentByPhone(supabase, senderPhone) {
       "uid, college_email, name, branch, year, section, roll_number, phone_number"
     )
     .neq("phone_number", "");
-  if (error || !Array.isArray(data)) return null;
+  if (error) {
+    throw new Error(`Profile lookup failed: ${error.message}`);
+  }
+  if (!Array.isArray(data)) return null;
 
   return (
     data.find((p) => normalizePhoneDigits(p.phone_number) === target) || null

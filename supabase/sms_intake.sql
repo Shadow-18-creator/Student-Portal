@@ -20,3 +20,4 @@ create table if not exists public.sms_offline_inbox (
 
 alter table public.sms_offline_inbox enable row level security;
 revoke all on public.sms_offline_inbox from anon, authenticated;
+grant select, insert, update, delete on public.sms_offline_inbox to service_role;
