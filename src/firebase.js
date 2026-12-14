@@ -1,4 +1,5 @@
 import { initializeApp } from "firebase/app";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import {
   getAuth,
   OAuthProvider,
@@ -62,6 +63,14 @@ if (isFirebaseConfigured) {
   microsoftProvider = new OAuthProvider("microsoft.com");
   microsoftProvider.setCustomParameters({ prompt: "select_account" });
   db = getFirestore(app);
+  try {
+    initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider("6Ldax0YuAAAAACNjEbV7YYySzlyBq5OEOhVj7Aa9"),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } catch {
+    // Ignore App Check initialization errors in unsupported environments
+  }
 }
 
 export { auth, db, microsoftProvider };

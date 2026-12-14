@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { executeRecaptcha } from "../utils/recaptcha.js";
 import {
   isFirebaseConfigured,
   registerWithEmail,
@@ -36,6 +37,7 @@ export default function AuthGate() {
     setLinkSent("");
     setLoading(true);
     try {
+      await executeRecaptcha(mode === "signup" ? "SIGNUP" : "LOGIN");
       if (mode === "link") {
         await sendEmailSignInLink(trimmedEmail);
         setLinkSent(

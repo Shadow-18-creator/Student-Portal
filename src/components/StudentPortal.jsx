@@ -4,6 +4,7 @@ import { classifyQuery } from "../../classifier.js";
 import { getUserProfile } from "../firebase.js";
 import { findSimilarTickets } from "../utils/duplicateCheck.js";
 import { getSlaStatus } from "../utils/sla.js";
+import { executeRecaptcha } from "../utils/recaptcha.js";
 import {
   SEVERITY_STYLES,
   STATUS_STYLES,
@@ -68,6 +69,7 @@ export default function StudentPortal({
     setIsSubmitting(true);
 
     try {
+      await executeRecaptcha("SUBMIT_QUERY");
       // 1. Classify query using AI / Rule Engine
       const classification = await classifyQuery(trimmedQuery);
       const matchedKey =
