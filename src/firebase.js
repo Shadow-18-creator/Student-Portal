@@ -29,8 +29,10 @@ import {
 } from "firebase/firestore";
 import { INITIAL_TICKETS } from "../department.js";
 import { idbDeleteOutbox, idbGetAllOutbox, idbPutOutbox, idbSetMeta, registerBackgroundSync } from "./utils/offlineIdb.js";
+import { decryptLocalJson, encryptLocalJson } from "./utils/localCrypto.js";
 import {
   createSupabaseTicket,
+  fetchDepartmentPhones,
   getSupabaseProfile,
   isSupabaseConfigured,
   saveSupabaseProfile,
@@ -74,7 +76,7 @@ if (isFirebaseConfigured) {
   }
 }
 
-export { auth, db, microsoftProvider };
+export { auth, db, microsoftProvider, fetchDepartmentPhones };
 
 // --- Local fallback storage keys (used only when Firebase env vars are not set) ---
 const LOCAL_AUTH_KEY = "student_portal_local_auth";
@@ -329,10 +331,10 @@ export async function getUserProfile(uid) {
       const users = readLocal(LOCAL_USERS_KEY, {});
       profile = users[uid] || null;
     }
-    if (profile) writeLocal(PROFILE_CACHE_PREFIX + uid, profile);
-    return profile || readLocal(PROFILE_CACHE_PREFIX + uid, null);
+    if (profile) await encryptLocalJson(PROFILE_CACHE_PREFIX + uid, profile);
+    return profile || (await decryptLocalJson(PROFILE_CACHE_PREFIX + uid, null));
   } catch {
-    return readLocal(PROFILE_CACHE_PREFIX + uid, null);
+    return await decryptLocalJson(PROFILE_CACHE_PREFIX + uid, null);
   }
 }
 
@@ -346,7 +348,7 @@ async function _unused_getUserProfile_legacy(uid) {
 }
 
 export async function saveUserProfile(uid, profile) {
-  writeLocal(PROFILE_CACHE_PREFIX + uid, { ...profile, uid });
+  await encryptLocalJson(PROFILE_CACHE_PREFIX + uid, { ...profile, uid });
   if (isSupabaseConfigured) {
     return saveSupabaseProfile(uid, profile);
   }
@@ -369,7 +371,7 @@ export async function saveUserProfile(uid, profile) {
 export function subscribeTickets(callback) {
   const emitWithOffline = (remoteList) => {
     const list = Array.isArray(remoteList) ? remoteList : [];
-    writeLocal(TICKETS_CACHE_KEY, list);
+    writeLocal(TICKETS_CACHE_KEY, list.map((t) => ({ ...t, studentPhone: "" })));
     const queued = getOfflineQueue();
     const merged = [
       ...queued.filter((q) => !list.some((r) => r.id === q.id)),

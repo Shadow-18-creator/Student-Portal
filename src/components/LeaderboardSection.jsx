@@ -50,6 +50,7 @@ export default function LeaderboardSection({
   onUpvoteTicket,
   onUpdateTicket,
   onNavigateToDept,
+  deptPhones = {},
 }) {
   const [boardType, setBoardType] = useState("UPVOTED"); // "UPVOTED" | "CRITICAL"
   const [deptFilter, setDeptFilter] = useState("ALL");
@@ -522,14 +523,14 @@ export default function LeaderboardSection({
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Authorized Admin Controls
                 </p>
-                {selectedTicket.studentPhone && (
+                {(deptPhones[selectedTicket.id] || selectedTicket.studentPhone) && (
                   <p className="text-xs text-slate-700">
                     Student Contact:{" "}
                     <a
-                      href={`tel:${selectedTicket.studentPhone.replace(/[^+\d]/g, "")}`}
+                      href={`tel:${(deptPhones[selectedTicket.id] || selectedTicket.studentPhone).replace(/[^+\d]/g, "")}`}
                       className="font-semibold text-indigo-600 hover:underline"
                     >
-                      📞 {selectedTicket.studentPhone}
+                      📞 {deptPhones[selectedTicket.id] || selectedTicket.studentPhone}
                     </a>
                   </p>
                 )}

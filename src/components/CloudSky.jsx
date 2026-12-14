@@ -3,7 +3,7 @@
 
 import { useEffect, useRef } from "react";
 
-const MAX_DPR = 2;
+const MAX_DPR = 1.25;
 
 const PUFF_UP = 0.34;
 const PUFF_DOWN = 0.19;
@@ -333,7 +333,7 @@ function __OriginkitBase_CloudSky(props) {
       farX = (farX - FAR_DRIFT * rate * dt) % 1000;
       cirrusX = (cirrusX - CIRRUS_DRIFT * rate * dt) % 1000;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      const isSmallScreen = window.innerWidth < 768; const dpr = Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1 : MAX_DPR);
       const cw = sizeRef.current.w || canvas.clientWidth || 1200;
       const ch = sizeRef.current.h || canvas.clientHeight || 800;
       const bw = Math.max(1, Math.round(cw * dpr));
@@ -370,7 +370,10 @@ function __OriginkitBase_CloudSky(props) {
       gl.uniform4f(u("uGlow"), glow[0], glow[1], glow[2], glow[3]);
 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      raf = requestAnimationFrame(render);
+      const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      if (!reducedMotion && !document.hidden) {
+        raf = requestAnimationFrame(render);
+      }
     };
 
     const track = (e) => {
@@ -387,9 +390,18 @@ function __OriginkitBase_CloudSky(props) {
     window.addEventListener("pointermove", track);
     document.addEventListener("pointerleave", onLeave);
 
+    const onVisibility = () => {
+      if (!document.hidden && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+        last = performance.now();
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     raf = requestAnimationFrame(render);
 
     return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
       cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", track);
       document.removeEventListener("pointerleave", onLeave);

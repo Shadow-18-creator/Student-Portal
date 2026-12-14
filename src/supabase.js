@@ -42,8 +42,8 @@ function mapTicketToRow(ticket) {
     student_uid: ticket.studentUid || null,
     student_name: ticket.studentName,
     student_email: ticket.studentEmail || "",
-    student_phone: ticket.studentPhone || "",
-    student_profile: ticket.studentProfile || null,
+    student_phone: "",
+    student_profile: ticket.studentProfile ? { ...ticket.studentProfile, phoneNumber: "" } : null,
     query_text: ticket.queryText,
     summary: ticket.summary,
     category: ticket.category,
@@ -155,8 +155,32 @@ export function subscribeSupabaseTickets(callback) {
 
 export async function createSupabaseTicket(ticket) {
   if (!supabase) return;
-  const { error } = await supabase.from("tickets").upsert(mapTicketToRow(ticket), { onConflict: "id" });
+  const { error } = await supabase
+    .from("tickets")
+    .upsert(mapTicketToRow(ticket), { onConflict: "id" });
   if (error) throw error;
+  if (ticket.studentPhone) {
+    await supabase.from("ticket_private_contacts").insert({
+      ticket_id: ticket.id,
+      student_phone: ticket.studentPhone,
+    });
+  }
+}
+
+export async function fetchDepartmentPhones(deptKey, passcode) {
+  if (!supabase || !deptKey || !passcode) return {};
+  const { data, error } = await supabase.rpc("get_department_ticket_phones", {
+    p_dept: deptKey,
+    p_passcode: passcode,
+  });
+  if (error || !Array.isArray(data)) return {};
+  const map = {};
+  for (const row of data) {
+    if (row.ticket_id && row.student_phone) {
+      map[row.ticket_id] = row.student_phone;
+    }
+  }
+  return map;
 }
 
 export async function updateSupabaseTicket(ticketId, updates) {

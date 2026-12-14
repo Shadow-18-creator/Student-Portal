@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { DEPARTMENTS } from "../department.js";
 import {
   completeEmailLinkSignIn,
   createTicketInDb,
+  fetchDepartmentPhones,
   getUserProfile,
   signOutUser,
   subscribeAuth,
@@ -16,11 +17,21 @@ import CloudSky from "./components/CloudSky.jsx";
 import AuthGate from "./components/AuthGate.jsx";
 import ProfileSetup from "./components/ProfileSetup.jsx";
 import StudentPortal from "./components/StudentPortal.jsx";
-import DepartmentSection from "./components/DepartmentSection.jsx";
-import LeaderboardSection from "./components/LeaderboardSection.jsx";
-import AnalyticsSection from "./components/AnalyticsSection.jsx";
-import EmergencyModal, { EmergencyDirectorySection } from "./components/EmergencyModal.jsx";
-import UserProfileModal, { UserProfileSection } from "./components/UserProfileModal.jsx";
+const DepartmentSection = lazy(() => import("./components/DepartmentSection.jsx"));
+const LeaderboardSection = lazy(() => import("./components/LeaderboardSection.jsx"));
+const AnalyticsSection = lazy(() => import("./components/AnalyticsSection.jsx"));
+const EmergencyModal = lazy(() => import("./components/EmergencyModal.jsx"));
+const EmergencyDirectorySection = lazy(() =>
+  import("./components/EmergencyModal.jsx").then((m) => ({
+    default: m.EmergencyDirectorySection,
+  }))
+);
+const UserProfileModal = lazy(() => import("./components/UserProfileModal.jsx"));
+const UserProfileSection = lazy(() =>
+  import("./components/UserProfileModal.jsx").then((m) => ({
+    default: m.UserProfileSection,
+  }))
+);
 
 const NOTIFS_KEY = "student_portal_notifications";
 
@@ -47,6 +58,7 @@ export default function App() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [activeTab, setActiveTab] = useState("STUDENT");
   const [unlockedDepts, setUnlockedDepts] = useState({});
+  const [deptPhones, setDeptPhones] = useState({});
   const [isOnline, setIsOnline] = useState(() => typeof navigator !== "undefined" ? navigator.onLine : true);
   const [offlineQueue, setOfflineQueue] = useState([]);
 
@@ -215,8 +227,13 @@ export default function App() {
     await updateTicketInDb(ticketId, { ...updates, timeline: events });
   }
 
-  function handleUnlockDept(deptKey) {
+  async function handleUnlockDept(deptKey) {
     setUnlockedDepts((prev) => ({ ...prev, [deptKey]: true }));
+    const passcode = DEPARTMENTS[deptKey]?.passcode;
+    if (passcode) {
+      const phones = await fetchDepartmentPhones(deptKey, passcode);
+      setDeptPhones((prev) => ({ ...prev, ...phones }));
+    }
   }
 
   function handleLockDept(deptKey) {
@@ -289,6 +306,7 @@ export default function App() {
         <span>🚨</span>
         <span>Emergency Helplines</span>
       </button>
+      <Suspense fallback={null}>
       <EmergencyModal
         isOpen={showEmergencyModal}
         userPhone={userProfile?.phoneNumber}
@@ -302,6 +320,7 @@ export default function App() {
         onProfileUpdated={(updated) => setUserProfile(updated)}
         onClose={() => setShowProfileModal(false)}
       />
+      </Suspense>
       </div>
     );
   }
@@ -325,6 +344,7 @@ export default function App() {
         <span>🚨</span>
         <span>Emergency Helplines</span>
       </button>
+      <Suspense fallback={null}>
       <EmergencyModal
         isOpen={showEmergencyModal}
         userPhone={userProfile?.phoneNumber}
@@ -338,6 +358,7 @@ export default function App() {
         onProfileUpdated={(updated) => setUserProfile(updated)}
         onClose={() => setShowProfileModal(false)}
       />
+      </Suspense>
       </div>
     );
   }
@@ -620,6 +641,7 @@ export default function App() {
         </header>
 
         <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
+          <Suspense fallback={<div className="rounded-2xl border border-slate-200/80 bg-white/90 p-8 text-center text-sm text-slate-500 shadow-sm">Loading section...</div>}>
           {activeTab === "STUDENT" ? (
             <StudentPortal
               onOpenEmergency={() => setShowEmergencyModal(true)}
@@ -634,6 +656,7 @@ export default function App() {
             />
           ) : activeTab === "LEADERBOARD" ? (
             <LeaderboardSection
+              deptPhones={deptPhones}
               tickets={tickets}
               userVotes={userVotes}
               unlockedDepts={unlockedDepts}
@@ -654,6 +677,7 @@ export default function App() {
             <EmergencyDirectorySection userPhone={userProfile?.phoneNumber} />
           ) : (
             <DepartmentSection
+              deptPhones={deptPhones}
               key={activeTab}
               department={DEPARTMENTS[activeTab]}
               userProfile={userProfile}
@@ -664,8 +688,10 @@ export default function App() {
               onUpdateTicket={handleUpdateTicket}
             />
           )}
+          </Suspense>
         </main>
       </div>
+      <Suspense fallback={null}>
       <EmergencyModal
         isOpen={showEmergencyModal}
         userPhone={userProfile?.phoneNumber}
@@ -679,6 +705,7 @@ export default function App() {
         onProfileUpdated={(updated) => setUserProfile(updated)}
         onClose={() => setShowProfileModal(false)}
       />
+      </Suspense>
     </div>
   );
 }
