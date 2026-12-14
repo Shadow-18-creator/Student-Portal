@@ -1,32 +1,85 @@
-// Offline / Instant Fail-Safe Keyword Classifier (Upgraded Safety & Hygiene Rules)
+// Weighted Multi-Signal Rule Engine (Offline Fail-Safe Classifier)
+const CATEGORY_RULES = {
+  IT: [
+    { pattern: /(wifi|wi-fi|internet|lan|network|router|bandwidth|ethernet)/g, weight: 3 },
+    { pattern: /(portal|login|password|account|otp|server|website|app|erp)/g, weight: 2 },
+    { pattern: /(projector|computer|lab pc|printer|smartboard|hdmi|software)/g, weight: 2 },
+  ],
+  EXAM: [
+    { pattern: /(hall ticket|admit card|exam|revaluation|marksheet|transcript)/g, weight: 3 },
+    { pattern: /(marks|grade|cgpa|sgpa|result|attendance|syllabus|backlog|supplementary)/g, weight: 2 },
+    { pattern: /(subject code|elective|invigilator|seating|timetable|date sheet)/g, weight: 2 },
+  ],
+  HOSTEL: [
+    { pattern: /(mess|food|dinner|lunch|breakfast|meal|canteen|roti|dal|rice|kitchen)/g, weight: 3 },
+    { pattern: /(hostel|warden|roommate|curfew|dorm|laundry|bed|mattress)/g, weight: 2 },
+  ],
+  MAINTENANCE: [
+    { pattern: /(water cooler|plumber|pipe|leak|leaking|washroom|toilet|drain|sewage)/g, weight: 3 },
+    { pattern: /(fan|ac|air conditioner|light|bulb|tube|switch|socket|door|window|lock|lift|elevator)/g, weight: 2 },
+    { pattern: /(spark|electric|short circuit|wiring|ceiling|wall|bench|chair)/g, weight: 2 },
+  ],
+};
+
+const CRITICAL_PATTERNS = [
+  /(dead|mouse|rat|lizard|cockroach|insect|worm|maggot|frog|snake)/,
+  /(contaminat|poison|rotten|spoil|stale|mold|fungus|vomit|diarrhea|sick|food poisoning)/,
+  /(spark|fire|smoke|burn|shock|short circuit|gas leak|flood|burst|collapse)/,
+  /(emergency|urgent|medical|ambulance|blood|bleeding|unconscious|faint|injury)/,
+  /(ragging|harass|assault|threat|stalk|abuse|security|intruder|danger)/,
+  /(tomorrow|today).*(exam|hall ticket|admit card)|(exam|hall ticket|admit card).*(tomorrow|today)/,
+];
+
+const HIGH_PATTERNS = [
+  /(broken|not working|stopped working|down|outage|since yesterday|days|no water|no power|blackout)/,
+  /(leaking|overflow|clogged|choked|undercooked|raw|dirty|smell|stink|unhygienic|locked out)/,
+  /(wrong.*subject|missing.*code|cannot login|blocked)/,
+];
+
+const LOW_PATTERNS = [
+  /(request|suggestion|feedback|slow|minor|clean|dust|paint|upgrade|feature)/,
+];
+
 export function keywordClassify(text) {
   const lower = text.toLowerCase();
 
-  // 1. Detect Category
+  // 1. Weighted Category Scoring (picks highest-scoring department)
   let category = "MAINTENANCE";
-  if (/(wifi|wi-fi|internet|network|router|projector|portal|login|computer|lab pc|lan)/.test(lower)) {
-    category = "IT";
-  } else if (/(exam|hall ticket|admit card|marks|grade|attendance|subject|syllabus|result|revaluation)/.test(lower)) {
-    category = "EXAM";
-  } else if (/(hostel|mess|food|warden|roommate|canteen|laundry|bed|curfew|dinner|lunch|breakfast|meal|kitchen|plate)/.test(lower)) {
-    category = "HOSTEL";
-  } else if (/(water|leak|spark|electric|fan|ac|light|plumber|washroom|toilet|broken|door)/.test(lower)) {
-    category = "MAINTENANCE";
+  let bestScore = 0;
+
+  for (const [dept, rules] of Object.entries(CATEGORY_RULES)) {
+    let score = 0;
+    for (const { pattern, weight } of rules) {
+      const matches = lower.match(pattern);
+      if (matches) {
+        score += matches.length * weight;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      category = dept;
+    }
   }
 
-  // 2. Detect Severity (Critical covers health, biohazard, safety, and urgent emergencies)
+  // 2. Multi-Tier Severity Classification
   let severity = "Medium";
-  if (/(dead|mouse|rat|lizard|cockroach|insect|worm|contaminat|poison|rotten|spoil|sick|vomit|diarrhea|blood|bleeding|unconscious|spark|fire|shock|emergency|tomorrow|urgent|medical|ragging|harass|assault|flood|burst|danger|security|threat)/.test(lower)) {
+  let reasoning = "Moderate issue matched via offline rule engine.";
+
+  if (CRITICAL_PATTERNS.some((rx) => rx.test(lower))) {
     severity = "Critical";
-  } else if (/(broken|not working|down|since yesterday|leaking|no water|no power|undercooked|dirty|smell|outage)/.test(lower)) {
+    reasoning = "Matched critical health, safety, biohazard, or urgent exam rule.";
+  } else if (HIGH_PATTERNS.some((rx) => rx.test(lower))) {
     severity = "High";
-  } else if (/(request|suggestion|slow|minor|clean|dust)/.test(lower)) {
+    reasoning = "Matched major service disruption or facility failure rule.";
+  } else if (LOW_PATTERNS.some((rx) => rx.test(lower))) {
     severity = "Low";
+    reasoning = "Matched minor request or suggestion rule.";
   }
 
-  const summary = text.length > 55 ? text.slice(0, 52).trim() + "..." : text.trim();
+  const summary =
+    text.length > 55 ? text.slice(0, 52).trim() + "..." : text.trim();
 
-  return { category, severity, summary, source: "Smart Rule Engine" };
+  return { category, severity, summary, reasoning, source: "Smart Rule Engine" };
 }
 
 const TRIAGE_PROMPT = (text) => `You are a Senior Campus Triage & Risk-Assessment Agent for a college student portal.
@@ -77,7 +130,15 @@ async function callGeminiModel(model, apiKey, text) {
   return parsed;
 }
 
-// Primary Smart Triage Agent (Gemini 2.5 Pro -> Gemini 2.5 Flash -> Smart Rule Engine)
+const MODEL_CHAIN = [
+  { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro Agent" },
+  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash Agent" },
+  { id: "gemini-2.0-flash", label: "Gemini 2.0 Flash Agent" },
+  { id: "gemini-2.0-flash-lite", label: "Gemini 2.0 Flash-Lite Agent" },
+];
+
+// Primary Smart Triage Agent:
+// Gemini 2.5 Pro -> Gemini 2.5 Flash -> Gemini 2.0 Flash -> Gemini 2.0 Flash-Lite -> Weighted Rule Engine
 export async function classifyQuery(text) {
   const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
   const ruleCheck = keywordClassify(text);
@@ -86,10 +147,9 @@ export async function classifyQuery(text) {
     return ruleCheck;
   }
 
-  const models = ["gemini-2.5-pro", "gemini-2.5-flash"];
-  for (const model of models) {
+  for (const model of MODEL_CHAIN) {
     try {
-      const parsed = await callGeminiModel(model, apiKey, text);
+      const parsed = await callGeminiModel(model.id, apiKey, text);
       // Safety escalation guard: never downgrade a Critical rule-engine hazard
       const finalSeverity =
         ruleCheck.severity === "Critical" ? "Critical" : parsed.severity;
@@ -98,11 +158,11 @@ export async function classifyQuery(text) {
         category: parsed.category,
         severity: finalSeverity,
         summary: parsed.summary || text.slice(0, 50),
-        reasoning: parsed.reasoning || "",
-        source: model === "gemini-2.5-pro" ? "Gemini 2.5 Pro Agent" : "Gemini 2.5 Flash Agent",
+        reasoning: parsed.reasoning || ruleCheck.reasoning,
+        source: model.label,
       };
     } catch {
-      // Try next model or fall back to rule engine
+      // Try next fallback model in chain
     }
   }
 
