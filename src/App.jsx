@@ -4,6 +4,7 @@ import {
   completeEmailLinkSignIn,
   createTicketInDb,
   fetchDepartmentPhones,
+  runSlaEscalation,
   getUserProfile,
   signOutUser,
   subscribeAuth,
@@ -34,6 +35,16 @@ const UserProfileSection = lazy(() =>
 );
 
 const NOTIFS_KEY = "student_portal_notifications";
+
+function sendBrowserNotification(title, body) {
+  try {
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      new Notification(title, { body });
+    }
+  } catch {
+    // Ignore unsupported notification environments
+  }
+}
 
 function loadJson(key, fallback) {
   try {
@@ -158,6 +169,26 @@ export default function App() {
       ],
     };
     await createTicketInDb(ticketWithTimeline);
+    if (newTicket.severity === "Critical" || newTicket.emergencyType) {
+      sendBrowserNotification(
+        `[${newTicket.emergencyType || newTicket.severity}] ${newTicket.id}`,
+        newTicket.summary
+      );
+      if (typeof navigator === "undefined" || navigator.onLine) {
+        fetch("/api/alert", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ticketId: newTicket.id,
+            category: newTicket.category,
+            severity: newTicket.severity,
+            summary: newTicket.summary,
+            pocEmail: DEPARTMENTS[newTicket.category]?.email,
+            emergencyType: newTicket.emergencyType || null,
+          }),
+        }).catch(() => {});
+      }
+    }
   }
 
   async function handleUpvoteTicket(ticketId) {
@@ -175,6 +206,7 @@ export default function App() {
       existing.studentUid === authUser?.uid || Boolean(userVotes[ticketId]);
 
     if (isWatched && updates.status && updates.status !== existing.status) {
+      sendBrowserNotification(`Ticket ${ticketId} Updated`, `Moved to ${updates.status}: ${existing.summary}`);
       setNotifications((prev) => [
         {
           id: `${ticketId}-${Date.now()}`,
@@ -233,6 +265,9 @@ export default function App() {
     if (passcode) {
       const phones = await fetchDepartmentPhones(deptKey, passcode);
       setDeptPhones((prev) => ({ ...prev, ...phones }));
+      if (deptKey === "DEAN") {
+        await runSlaEscalation();
+      }
     }
   }
 
@@ -469,6 +504,15 @@ export default function App() {
                         <span className="text-xs font-semibold text-slate-900">
                           Status Updates
                         </span>
+                        {typeof Notification !== "undefined" && Notification.permission === "default" && (
+                          <button
+                            type="button"
+                            onClick={() => Notification.requestPermission()}
+                            className="cursor-pointer text-[11px] font-medium text-emerald-600 hover:underline"
+                          >
+                            Enable browser alerts
+                          </button>
+                        )}
                         {notifications.length > 0 && (
                           <button
                             type="button"

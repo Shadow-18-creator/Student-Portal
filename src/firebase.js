@@ -33,6 +33,8 @@ import { decryptLocalJson, encryptLocalJson } from "./utils/localCrypto.js";
 import {
   createSupabaseTicket,
   fetchDepartmentPhones,
+  runSlaEscalation,
+  uploadTicketAttachment,
   getSupabaseProfile,
   isSupabaseConfigured,
   saveSupabaseProfile,
@@ -76,7 +78,7 @@ if (isFirebaseConfigured) {
   }
 }
 
-export { auth, db, microsoftProvider, fetchDepartmentPhones };
+export { auth, db, microsoftProvider, fetchDepartmentPhones, runSlaEscalation, uploadTicketAttachment };
 
 // --- Local fallback storage keys (used only when Firebase env vars are not set) ---
 const LOCAL_AUTH_KEY = "student_portal_local_auth";

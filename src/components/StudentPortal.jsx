@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { DEPARTMENTS } from "../../department.js";
 import { classifyQuery } from "../../classifier.js";
-import { getUserProfile } from "../firebase.js";
+import { getUserProfile, uploadTicketAttachment } from "../firebase.js";
 import { findSimilarTickets } from "../utils/duplicateCheck.js";
 import { getSlaStatus } from "../utils/sla.js";
 import { detectEmergencyType } from "../utils/emergencyHelplines.js";
@@ -28,6 +28,7 @@ export default function StudentPortal({
 }) {
   const [queryText, setQueryText] = useState("");
   const [attachment, setAttachment] = useState(null);
+  const [attachmentFile, setAttachmentFile] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [validationError, setValidationError] = useState("");
   const [submitError, setSubmitError] = useState("");
@@ -49,10 +50,11 @@ export default function StudentPortal({
   function handleAttachmentChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1024 * 1024) {
-      setValidationError("Please choose an image smaller than 1 MB.");
+    if (file.size > 5 * 1024 * 1024) {
+      setValidationError("Please choose an image smaller than 5 MB.");
       return;
     }
+    setAttachmentFile(file);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
@@ -101,8 +103,19 @@ export default function StudentPortal({
           return match ? Math.max(max, Number(match[1])) : max;
         }, 100) + 1;
 
+      const ticketId = `TKT-${nextNum}`;
+      let finalAttachment = attachment || null;
+      if (attachmentFile && typeof navigator !== "undefined" && navigator.onLine) {
+        try {
+          const uploaded = await uploadTicketAttachment(attachmentFile, ticketId);
+          if (uploaded?.dataUrl) finalAttachment = uploaded;
+        } catch {
+          // Fallback to local dataUrl if storage upload fails
+        }
+      }
+
       const newTicket = {
-        id: `TKT-${nextNum}`,
+        id: ticketId,
         studentUid: authUser?.uid || "",
         studentName: formattedStudentName,
         studentEmail: dbProfile?.collegeEmail || authUser?.email || "",
@@ -125,7 +138,7 @@ export default function StudentPortal({
         status: "Open",
         upvotes: 0,
         remark: "",
-        attachment: attachment || null,
+        attachment: finalAttachment,
         source: classification?.source || "Classifier",
         createdAt: new Date().toISOString(),
       };
@@ -144,6 +157,7 @@ export default function StudentPortal({
       });
       setQueryText("");
       setAttachment(null);
+      setAttachmentFile(null);
     } catch {
       setSubmitError(
         "Unable to process your query right now. Please try again."
@@ -280,7 +294,7 @@ export default function StudentPortal({
                   htmlFor="query-attachment"
                   className="mb-1.5 block text-xs font-medium text-slate-600"
                 >
-                  Attach Photo Evidence (optional, max 1 MB)
+                  Attach Photo Evidence (optional, max 5 MB · Supabase Storage)
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
                   <input
@@ -302,7 +316,7 @@ export default function StudentPortal({
                       </span>
                       <button
                         type="button"
-                        onClick={() => setAttachment(null)}
+                        onClick={() => { setAttachment(null); setAttachmentFile(null); }}
                         className="cursor-pointer font-semibold text-rose-600 hover:underline"
                       >
                         Remove

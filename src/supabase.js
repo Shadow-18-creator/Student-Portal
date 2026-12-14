@@ -32,6 +32,7 @@ function mapRowToTicket(row) {
     rating: row.rating ?? undefined,
     source: row.source || "Classifier",
     timeline: Array.isArray(row.timeline) ? row.timeline : [],
+    escalatedAt: row.escalated_at || null,
     createdAt: row.created_at,
   };
 }
@@ -222,4 +223,28 @@ export async function toggleSupabaseVote(ticketId, uid, alreadyVoted) {
     })
     .eq("id", ticketId);
   if (updErr) throw updErr;
+}
+export async function uploadTicketAttachment(file, ticketId) {
+  if (!supabase || !file) return null;
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const path = `${ticketId}/${Date.now()}-${safeName}`;
+  const { error } = await supabase.storage
+    .from("ticket-attachments")
+    .upload(path, file, { upsert: true });
+  if (error) throw error;
+  const { data } = supabase.storage
+    .from("ticket-attachments")
+    .getPublicUrl(path);
+  return {
+    name: file.name,
+    dataUrl: data?.publicUrl || "",
+    storagePath: path,
+  };
+}
+
+export async function runSlaEscalation() {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc("escalate_overdue_tickets");
+  if (error) return [];
+  return Array.isArray(data) ? data : [];
 }

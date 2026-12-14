@@ -1,4 +1,10 @@
 {
+  "crons": [
+    {
+      "path": "/api/escalate-sla",
+      "schedule": "0 0 * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/(sw\\.js|registerSW\\.js|index\\.html|manifest\\.webmanifest)",
@@ -12,7 +18,7 @@
   ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]
