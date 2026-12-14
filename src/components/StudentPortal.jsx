@@ -106,6 +106,7 @@ export default function StudentPortal({
         studentUid: authUser?.uid || "",
         studentName: formattedStudentName,
         studentEmail: dbProfile?.collegeEmail || authUser?.email || "",
+        studentPhone: dbProfile?.phoneNumber || "",
         studentProfile: dbProfile
           ? {
               name: dbProfile.name,
@@ -114,6 +115,7 @@ export default function StudentPortal({
               year: dbProfile.year,
               section: dbProfile.section,
               rollNumber: dbProfile.rollNumber,
+              phoneNumber: dbProfile.phoneNumber || "",
             }
           : null,
         queryText: trimmedQuery,
@@ -231,6 +233,7 @@ export default function StudentPortal({
               {liveEmergencyType && (
                 <EmergencyAlertPopup
                   emergencyType={liveEmergencyType}
+                  userPhone={userProfile?.phoneNumber}
                   onOpenAll={onOpenEmergency}
                 />
               )}
@@ -436,6 +439,7 @@ export default function StudentPortal({
                 <div className="mt-4">
                   <EmergencyAlertPopup
                     emergencyType={routedResult.emergencyType}
+                    userPhone={userProfile?.phoneNumber}
                     onOpenAll={onOpenEmergency}
                   />
                 </div>

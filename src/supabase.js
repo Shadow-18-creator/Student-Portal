@@ -18,6 +18,7 @@ function mapRowToTicket(row) {
     studentUid: row.student_uid || "",
     studentName: row.student_name,
     studentEmail: row.student_email || "",
+    studentPhone: row.student_phone || "",
     studentProfile: row.student_profile || null,
     queryText: row.query_text,
     summary: row.summary,
@@ -41,6 +42,7 @@ function mapTicketToRow(ticket) {
     student_uid: ticket.studentUid || null,
     student_name: ticket.studentName,
     student_email: ticket.studentEmail || "",
+    student_phone: ticket.studentPhone || "",
     student_profile: ticket.studentProfile || null,
     query_text: ticket.queryText,
     summary: ticket.summary,
@@ -74,6 +76,7 @@ export async function getSupabaseProfile(uid) {
     year: data.year,
     section: data.section,
     rollNumber: data.roll_number,
+    phoneNumber: data.phone_number || "",
     googleEmail: data.google_email || "",
     updatedAt: data.updated_at,
   };
@@ -89,6 +92,7 @@ export async function saveSupabaseProfile(uid, profile) {
     year: profile.year,
     section: profile.section,
     roll_number: profile.rollNumber,
+    phone_number: profile.phoneNumber || "",
     google_email: profile.googleEmail || "",
     updated_at: new Date().toISOString(),
   };

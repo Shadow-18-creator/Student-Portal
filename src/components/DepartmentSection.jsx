@@ -404,7 +404,7 @@ export default function DepartmentSection({
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
                     <span>
-                      Student: {ticket.studentName}{ticket.studentEmail ? ` · ${ticket.studentEmail}` : ""}
+                      Student: {ticket.studentName}{ticket.studentEmail ? ` · ${ticket.studentEmail}` : ""}{ticket.studentPhone ? <> · <a href={`tel:${ticket.studentPhone.replace(/[^+\d]/g, "")}`} className="font-semibold text-indigo-600 hover:underline">📞 {ticket.studentPhone}</a></> : ""}
                       {ticket.source
                         ? ` · Classification: ${ticket.source}`
                         : ""}

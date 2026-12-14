@@ -16,6 +16,9 @@ export default function ProfileSetup({ authUser, onProfileSaved }) {
   const [year, setYear] = useState("2nd Yr");
   const [section, setSection] = useState("");
   const [rollNumber, setRollNumber] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState(() => {
+    try { return sessionStorage.getItem("signup_phone_draft") || ""; } catch { return ""; }
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -30,6 +33,7 @@ export default function ProfileSetup({ authUser, onProfileSaved }) {
       year: year.trim(),
       section: section.trim(),
       rollNumber: rollNumber.trim(),
+      phoneNumber: phoneNumber.trim(),
       googleEmail: authUser?.email || "",
     };
 
@@ -39,7 +43,8 @@ export default function ProfileSetup({ authUser, onProfileSaved }) {
       !payload.branch ||
       !payload.year ||
       !payload.section ||
-      !payload.rollNumber
+      !payload.rollNumber ||
+      !payload.phoneNumber
     ) {
       setError("Please fill in all profile fields before continuing.");
       return;
@@ -182,6 +187,23 @@ export default function ProfileSetup({ authUser, onProfileSaved }) {
                 value={rollNumber}
                 onChange={(e) => setRollNumber(e.target.value)}
                 placeholder="e.g. 22CSE045"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 shadow-inner focus:border-indigo-400 focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="profile-phone"
+                className="mb-1 block text-xs font-medium text-slate-700"
+              >
+                Phone Number (Private — visible only to admins &amp; used for emergency helpline routing) <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="profile-phone"
+                type="tel"
+                required
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                placeholder="e.g. +91 98765 43210"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 shadow-inner focus:border-indigo-400 focus:bg-white focus:outline-none"
               />
             </div>

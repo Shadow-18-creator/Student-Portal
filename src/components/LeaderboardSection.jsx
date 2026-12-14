@@ -522,6 +522,17 @@ export default function LeaderboardSection({
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Authorized Admin Controls
                 </p>
+                {selectedTicket.studentPhone && (
+                  <p className="text-xs text-slate-700">
+                    Student Contact:{" "}
+                    <a
+                      href={	el:}
+                      className="font-semibold text-indigo-600 hover:underline"
+                    >
+                      📞 {selectedTicket.studentPhone}
+                    </a>
+                  </p>
+                )}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label

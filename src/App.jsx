@@ -289,6 +289,7 @@ export default function App() {
       </button>
       <EmergencyModal
         isOpen={showEmergencyModal}
+        userPhone={userProfile?.phoneNumber}
         onClose={() => setShowEmergencyModal(false)}
       />
       </div>
@@ -316,6 +317,7 @@ export default function App() {
       </button>
       <EmergencyModal
         isOpen={showEmergencyModal}
+        userPhone={userProfile?.phoneNumber}
         onClose={() => setShowEmergencyModal(false)}
       />
       </div>
@@ -602,7 +604,7 @@ export default function App() {
           ) : activeTab === "ANALYTICS" ? (
             <AnalyticsSection tickets={tickets} />
           ) : activeTab === "EMERGENCY" ? (
-            <EmergencyDirectorySection />
+            <EmergencyDirectorySection userPhone={userProfile?.phoneNumber} />
           ) : (
             <DepartmentSection
               key={activeTab}
@@ -619,6 +621,7 @@ export default function App() {
       </div>
       <EmergencyModal
         isOpen={showEmergencyModal}
+        userPhone={userProfile?.phoneNumber}
         onClose={() => setShowEmergencyModal(false)}
       />
     </div>

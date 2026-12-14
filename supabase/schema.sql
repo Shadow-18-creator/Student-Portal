@@ -9,6 +9,7 @@ create table if not exists public.profiles (
   year text not null,
   section text not null,
   roll_number text not null,
+  phone_number text not null default '',
   google_email text default '',
   updated_at timestamptz not null default now()
 );
@@ -18,6 +19,7 @@ create table if not exists public.tickets (
   student_uid text references public.profiles(uid) on delete set null,
   student_name text not null,
   student_email text default '',
+  student_phone text default '',
   student_profile jsonb,
   query_text text not null,
   summary text not null,

@@ -11,6 +11,7 @@ export default function AuthGate() {
   const [mode, setMode] = useState("signin"); // "signin" | "signup" | "link"
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [linkSent, setLinkSent] = useState("");
@@ -26,6 +27,10 @@ export default function AuthGate() {
     }
     if (mode !== "link" && !password) {
       setError("Please enter your password.");
+      return;
+    }
+    if (mode === "signup" && !phoneNumber.trim()) {
+      setError("Please enter your phone number.");
       return;
     }
     if (mode === "signup" && password.length < 6) {
@@ -44,6 +49,7 @@ export default function AuthGate() {
           `Sign-in link sent to ${trimmedEmail}. Open the link from your inbox to sign in.`
         );
       } else if (mode === "signup") {
+        try { sessionStorage.setItem("signup_phone_draft", phoneNumber.trim()); } catch {}
         await registerWithEmail(trimmedEmail, password);
       } else {
         await signInWithEmail(trimmedEmail, password);
@@ -192,6 +198,29 @@ export default function AuthGate() {
                     if (error) setError("");
                   }}
                   placeholder="Minimum 6 characters"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-inner placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
+                />
+              </div>
+            )}
+
+            {mode === "signup" && (
+              <div>
+                <label
+                  htmlFor="auth-phone"
+                  className="mb-1.5 block text-xs font-medium text-slate-700"
+                >
+                  Phone Number <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="auth-phone"
+                  type="tel"
+                  required
+                  value={phoneNumber}
+                  onChange={(e) => {
+                    setPhoneNumber(e.target.value);
+                    if (error) setError("");
+                  }}
+                  placeholder="+91 98765 43210"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-inner placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
                 />
               </div>
