@@ -3,7 +3,7 @@ import { detectEmergencyType } from "./src/utils/emergencyHelplines.js";
 // Weighted Multi-Signal Rule Engine (Offline Fail-Safe Classifier)
 const CATEGORY_RULES = {
   IT: [
-    { pattern: /(wifi|wi-fi|internet|lan|network|router|bandwidth|ethernet|\bnet\b)/g, weight: 3 },
+    { pattern: /(wifi|wi-fi|internet|\blan\b|network|router|bandwidth|ethernet|\bnet\b)/g, weight: 3 },
     { pattern: /(portal|login|password|account|otp|server|website|app|erp)/g, weight: 2 },
     { pattern: /(projector|computer|lab pc|printer|smartboard|hdmi|software)/g, weight: 2 },
   ],
