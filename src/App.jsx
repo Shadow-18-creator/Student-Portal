@@ -271,7 +271,7 @@ export default function App() {
     );
   }
 
-  // 2. Not Signed In -> Google Login
+  // 2. Not Signed In -> Login
   if (!authUser) {
     return (
       <div className="relative min-h-screen text-slate-800">
@@ -279,6 +279,18 @@ export default function App() {
         <div className="relative z-10">
           <AuthGate />
         </div>
+      <button
+        type="button"
+        onClick={() => setShowEmergencyModal(true)}
+        className="fixed top-4 right-4 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-300 bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-rose-700"
+      >
+        <span>🚨</span>
+        <span>Emergency Helplines</span>
+      </button>
+      <EmergencyModal
+        isOpen={showEmergencyModal}
+        onClose={() => setShowEmergencyModal(false)}
+      />
       </div>
     );
   }
@@ -294,6 +306,18 @@ export default function App() {
             onProfileSaved={(profile) => setUserProfile(profile)}
           />
         </div>
+      <button
+        type="button"
+        onClick={() => setShowEmergencyModal(true)}
+        className="fixed top-4 right-4 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-300 bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-rose-700"
+      >
+        <span>🚨</span>
+        <span>Emergency Helplines</span>
+      </button>
+      <EmergencyModal
+        isOpen={showEmergencyModal}
+        onClose={() => setShowEmergencyModal(false)}
+      />
       </div>
     );
   }
