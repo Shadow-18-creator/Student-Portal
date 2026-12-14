@@ -140,7 +140,7 @@ export function subscribeSupabaseTickets(callback) {
 
 export async function createSupabaseTicket(ticket) {
   if (!supabase) return;
-  const { error } = await supabase.from("tickets").insert(mapTicketToRow(ticket));
+  const { error } = await supabase.from("tickets").upsert(mapTicketToRow(ticket), { onConflict: "id" });
   if (error) throw error;
 }
 

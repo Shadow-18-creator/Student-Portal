@@ -108,11 +108,18 @@ export async function syncOfflineQueue() {
   const remaining = [];
   let syncedCount = 0;
 
+  const syncedList = [];
   for (const ticket of queue) {
     try {
       const cleanTicket = { ...ticket };
       delete cleanTicket.pendingSync;
       if (isSupabaseConfigured) {
+        if (cleanTicket.studentUid) {
+          const cachedProf = readLocal(PROFILE_CACHE_PREFIX + cleanTicket.studentUid, null);
+          if (cachedProf) {
+            await saveSupabaseProfile(cleanTicket.studentUid, cachedProf);
+          }
+        }
         await createSupabaseTicket(cleanTicket);
       } else if (isFirebaseConfigured && db) {
         await setDoc(doc(db, "tickets", cleanTicket.id), {
@@ -120,10 +127,20 @@ export async function syncOfflineQueue() {
           votedBy: cleanTicket.votedBy || [],
         });
       }
+      syncedList.push(cleanTicket);
       syncedCount++;
     } catch {
       remaining.push(ticket);
     }
+  }
+
+  if (syncedList.length > 0) {
+    const cachedTickets = readLocal(TICKETS_CACHE_KEY, INITIAL_TICKETS);
+    const mergedCache = [
+      ...syncedList,
+      ...cachedTickets.filter((t) => !syncedList.some((s) => s.id === t.id)),
+    ];
+    writeLocal(TICKETS_CACHE_KEY, mergedCache);
   }
 
   setOfflineQueue(remaining);
