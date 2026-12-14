@@ -324,8 +324,8 @@ export default function DepartmentSection({
         )}
       </div>
 
-      <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 shadow-[0_8px_28px_-10px_rgba(15,23,42,0.08)] ring-1 ring-white">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_10px_28px_-12px_rgba(15,23,42,0.08)] ring-1 ring-white sm:p-6">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -358,7 +358,7 @@ export default function DepartmentSection({
                 value={adminSearch}
                 onChange={(e) => setAdminSearch(e.target.value)}
                 placeholder="Search student name, roll, email, phone, or ID..."
-                className="w-64 rounded-full border border-slate-200 bg-slate-50/80 px-3.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none"
+                className="w-full rounded-full border border-slate-200 bg-slate-50/80 px-3.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 transition-all duration-150 focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:outline-none sm:w-64"
               />
               {["All", ...STATUS_OPTIONS].map((status) => (
                 <button

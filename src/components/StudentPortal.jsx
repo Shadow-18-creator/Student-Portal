@@ -220,12 +220,12 @@ export default function StudentPortal({
     <div className="space-y-8">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section className="lg:col-span-6">
-          <div className="h-full rounded-2xl border border-slate-200/80 bg-white/95 p-6 shadow-[0_8px_28px_-10px_rgba(15,23,42,0.09)] ring-1 ring-white">
+          <div className="h-full rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_10px_28px_-12px_rgba(15,23,42,0.09)] ring-1 ring-white sm:p-6">
             <div className="mb-4">
               <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-100">
                 New Query
               </span>
-              <h2 className="mt-2 text-lg font-semibold text-slate-900">
+              <h2 className="mt-2 text-lg font-bold tracking-tight text-slate-900">
                 Raise a Student Query
               </h2>
               <p className="mt-1 text-sm text-slate-500">
@@ -266,7 +266,7 @@ export default function StudentPortal({
                     if (validationError) setValidationError("");
                   }}
                   placeholder="Describe your issue (e.g. Wi-Fi outage, hall ticket error, hostel mess food, leaking water cooler)..."
-                  className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-inner placeholder:text-slate-400 transition focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
+                  className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 shadow-inner placeholder:text-slate-400 transition-all duration-150 focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:outline-none"
                 />
               </div>
 
@@ -552,7 +552,7 @@ export default function StudentPortal({
       <section className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 shadow-[0_8px_28px_-10px_rgba(15,23,42,0.08)] ring-1 ring-white">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-bold tracking-tight text-slate-900">
               All Campus Tickets ({filteredTickets.length})
             </h2>
             <p className="text-sm text-slate-500">
@@ -564,9 +564,9 @@ export default function StudentPortal({
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by ID, student, query, or department..."
+            placeholder="Search by ID, query, severity, or department..."
             aria-label="Search tickets"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm text-slate-900 shadow-inner placeholder:text-slate-400 transition focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 focus:outline-none sm:w-80"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm text-slate-900 shadow-inner placeholder:text-slate-400 transition-all duration-150 focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:outline-none sm:w-80"
           />
         </div>
 
@@ -602,7 +602,11 @@ export default function StudentPortal({
               return (
                 <article
                   key={ticket.id}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_12px_-6px_rgba(15,23,42,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300/80 hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.12)]"
+                  className={`flex flex-col justify-between rounded-xl border bg-white p-4 shadow-[0_4px_16px_-8px_rgba(15,23,42,0.08)] transition-all duration-150 hover:-translate-y-0.5 hover:border-slate-300/80 hover:shadow-[0_10px_24px_-10px_rgba(15,23,42,0.12)] sm:p-5 ${
+                    ticket.severity === "Critical"
+                      ? "border-slate-200/90 border-l-4 border-l-rose-500"
+                      : "border-slate-200/80"
+                  }`}
                 >
                   <div>
                     <div className="flex flex-wrap items-start justify-between gap-2">

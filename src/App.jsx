@@ -319,7 +319,7 @@ export default function App() {
   const backgroundLayer = (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#9EC5F3] via-[#D8E9FA] to-[#F2F7FD]"
+      className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(circle_at_15%_10%,rgba(125,211,252,0.28),transparent_42%),radial-gradient(circle_at_85%_12%,rgba(165,180,252,0.22),transparent_40%),linear-gradient(180deg,#dbeafe_0%,#eff6ff_45%,#f8fafc_100%)]"
     />
   );
 
@@ -416,25 +416,25 @@ export default function App() {
       {backgroundLayer}
 
       <div className="relative z-10 min-h-screen">
-        <header className="sticky top-0 z-20 border-b border-white/60 bg-white/80 shadow-[0_2px_16px_-6px_rgba(15,23,42,0.10)] backdrop-blur-md">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 shadow-[0_4px_24px_-10px_rgba(15,23,42,0.10)] backdrop-blur-md">
+          <div className="mx-auto max-w-7xl px-3.5 sm:px-6 lg:px-8">
             {/* Top Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-sky-500 text-sm font-bold text-white shadow-sm shadow-indigo-500/20 ring-1 ring-white/40">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 py-3 sm:gap-3 sm:py-3.5">
+              <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-sky-500 text-xs font-extrabold tracking-tight text-white shadow-sm shadow-indigo-500/25 ring-1 ring-white/50 sm:h-10 sm:w-10 sm:text-sm">
                   SP
                 </div>
-                <div>
-                  <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+                <div className="min-w-0">
+                  <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-xl">
                     Student Portal
                   </h1>
-                  <p className="text-xs text-slate-500">
+                  <p className="truncate text-[11px] text-slate-500 sm:text-xs">
                     Query Raising &amp; Department Segregation
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                 {(!isOnline || offlineQueue.length > 0) && (
                   <div className="flex items-center gap-2 rounded-full border border-amber-200/80 bg-amber-50/90 px-3 py-1 text-xs font-medium text-amber-800 shadow-2xs">
                     <span>{isOnline ? "⏳" : "📡"}</span>
@@ -459,7 +459,7 @@ export default function App() {
                   type="button"
                   onClick={() => setShowEmergencyModal(true)}
                   data-testid="emergency-btn"
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-300 bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700"
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-300/80 bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm shadow-rose-500/20 transition-all duration-150 hover:bg-rose-700 active:scale-[0.98] sm:px-3.5"
                 >
                   <span>🚨</span>
                   <span>Emergency</span>
@@ -563,12 +563,13 @@ export default function App() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 rounded-full border border-rose-200/80 bg-rose-50/85 px-3.5 py-1.5 text-xs font-medium text-rose-700 shadow-2xs">
-                  <span className="h-2 w-2 rounded-full bg-rose-400" />
-                  <span>Open Tickets</span>
+                <div className="flex items-center gap-2 rounded-full border border-rose-200/80 bg-rose-50/90 px-3 py-1.5 text-xs font-medium text-rose-700 shadow-2xs sm:px-3.5">
+                  <span className="h-2 w-2 rounded-full bg-rose-500" />
+                  <span className="hidden sm:inline">Open Tickets</span>
+                  <span className="sm:hidden">Open</span>
                   <span
                     data-testid="total-open-badge"
-                    className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-rose-700 shadow-2xs ring-1 ring-rose-200/70"
+                    className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold tabular-nums text-rose-700 shadow-2xs ring-1 ring-rose-200/70"
                   >
                     {totalOpenTickets}
                   </span>
@@ -578,7 +579,7 @@ export default function App() {
 
             {/* Navigation Tabs */}
             <nav aria-label="Portal sections" className="pb-3">
-              <div className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/70 bg-slate-100/75 p-1.5 shadow-inner">
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/80 bg-slate-100/80 p-1.5 shadow-inner">
                 <button
                   type="button"
                   onClick={() => setActiveTab("STUDENT")}
