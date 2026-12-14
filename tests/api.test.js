@@ -16,6 +16,7 @@ import alertHandler, { resetAlertRateLimit } from "../api/alert.js";
 import escalateSlaHandler from "../api/escalate-sla.js";
 import attachmentsHandler from "../api/attachments.js";
 import smsIntakeHandler from "../api/sms-intake.js";
+import announcementsHandler from "../api/announcements.js";
 
 function createMockRes() {
   const res = {
@@ -724,5 +725,94 @@ describe("Offline SMS Intake & Student Verification Endpoint (/api/sms-intake)",
     );
     expect(resDismiss.statusCode).toBe(200);
     expect(dismissedPatch).toEqual({ status: "Dismissed" });
+  });
+});
+
+describe("Dean Announcements Endpoint (/api/announcements)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("rejects non-Dean users from posting or deleting announcements with 403", async () => {
+    authModule.verifyFirebaseToken.mockResolvedValue({
+      uid: "student-1",
+      email: "student@college.edu",
+    });
+    authModule.getServiceSupabase.mockReturnValue({});
+
+    const resPost = createMockRes();
+    await announcementsHandler(
+      {
+        method: "POST",
+        headers: {},
+        body: {
+          title: "Fake Notice",
+          message: "Holiday tomorrow",
+          adminAuth: { deptKey: "IT", passcode: "IT813" },
+        },
+      },
+      resPost
+    );
+    expect(resPost.statusCode).toBe(403);
+
+    const resDelete = createMockRes();
+    await announcementsHandler(
+      {
+        method: "DELETE",
+        headers: {},
+        body: { id: "ANN-1", adminAuth: null },
+      },
+      resDelete
+    );
+    expect(resDelete.statusCode).toBe(403);
+  });
+
+  it("allows authenticated students to read and Dean to post announcements", async () => {
+    authModule.verifyFirebaseToken.mockResolvedValue({
+      uid: "dean-1",
+      email: "dean.students@college.edu",
+    });
+
+    let insertedAnn = null;
+    authModule.getServiceSupabase.mockReturnValue({
+      from: () => ({
+        select: () => ({
+          order: () => ({
+            limit: async () => ({
+              data: [{ id: "ANN-1", title: "Exam Schedule", message: "Starts Monday", priority: "Urgent" }],
+              error: null,
+            }),
+          }),
+        }),
+        insert: async (row) => {
+          insertedAnn = row;
+          return { error: null };
+        },
+      }),
+    });
+
+    const resGet = createMockRes();
+    await announcementsHandler({ method: "GET", headers: {} }, resGet);
+    expect(resGet.statusCode).toBe(200);
+    expect(resGet.body.announcements).toHaveLength(1);
+
+    const resPost = createMockRes();
+    await announcementsHandler(
+      {
+        method: "POST",
+        headers: {},
+        body: {
+          title: "Campus Maintenance Window",
+          message: "Water supply off 2-4 PM",
+          priority: "Urgent",
+          adminAuth: { deptKey: "DEAN", passcode: "DEAN813" },
+        },
+      },
+      resPost
+    );
+    expect(resPost.statusCode).toBe(200);
+    expect(resPost.body.ok).toBe(true);
+    expect(insertedAnn.id).toMatch(/^ANN-/);
+    expect(insertedAnn.priority).toBe("Urgent");
   });
 });

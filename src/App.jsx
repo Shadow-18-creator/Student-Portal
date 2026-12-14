@@ -18,6 +18,7 @@ import {
 import AuthGate from "./components/AuthGate.jsx";
 import ProfileSetup from "./components/ProfileSetup.jsx";
 import StudentPortal from "./components/StudentPortal.jsx";
+import AnnouncementPanel from "./components/AnnouncementPanel.jsx";
 const DepartmentSection = lazy(() => import("./components/DepartmentSection.jsx"));
 const LeaderboardSection = lazy(() => import("./components/LeaderboardSection.jsx"));
 const AnalyticsSection = lazy(() => import("./components/AnalyticsSection.jsx"));
@@ -771,55 +772,66 @@ export default function App() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
-          <Suspense fallback={<div className="rounded-2xl border border-slate-200/80 bg-white/90 p-8 text-center text-sm text-slate-500 shadow-sm">Loading section...</div>}>
-          {activeTab === "STUDENT" ? (
-            <StudentPortal
-              onOpenEmergency={() => setShowEmergencyModal(true)}
-              authUser={authUser}
-              userProfile={userProfile}
-              tickets={tickets}
-              userVotes={userVotes}
-              myTicketIds={myTicketIds}
-              onAddTicket={handleAddTicket}
-              onUpvoteTicket={handleUpvoteTicket}
-              onRateTicket={(id, rating) => handleUpdateTicket(id, { rating })}
-            />
-          ) : activeTab === "LEADERBOARD" ? (
-            <LeaderboardSection
-              deptPhones={deptPhones}
-              tickets={tickets}
-              userVotes={userVotes}
-              unlockedDepts={unlockedDepts}
-              onUpvoteTicket={handleUpvoteTicket}
-              onUpdateTicket={handleUpdateTicket}
-              onNavigateToDept={(deptKey) => setActiveTab(deptKey)}
-            />
-          ) : activeTab === "ANALYTICS" ? (
-            <AnalyticsSection tickets={tickets} />
-          ) : activeTab === "PROFILE" ? (
-            <UserProfileSection
-              authUser={authUser}
-              userProfile={userProfile}
-              tickets={tickets}
-              onProfileUpdated={(updated) => setUserProfile(updated)}
-            />
-          ) : activeTab === "EMERGENCY" ? (
-            <EmergencyDirectorySection userPhone={userProfile?.phoneNumber} />
-          ) : (
-            <DepartmentSection
-              deptPhones={deptPhones}
-              key={activeTab}
-              department={DEPARTMENTS[activeTab]}
-              userProfile={userProfile}
-              tickets={tickets}
-              unlockedDepts={unlockedDepts}
-              onUnlock={handleUnlockDept}
-              onLock={handleLockDept}
-              onUpdateTicket={handleUpdateTicket}
-            />
-          )}
-          </Suspense>
+        <main className="mx-auto max-w-7xl px-3.5 py-6 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+            <div className="min-w-0 lg:col-span-9">
+              <Suspense fallback={<div className="rounded-2xl border border-slate-200/80 bg-white/90 p-8 text-center text-sm text-slate-500 shadow-sm">Loading section...</div>}>
+              {activeTab === "STUDENT" ? (
+                <StudentPortal
+                  onOpenEmergency={() => setShowEmergencyModal(true)}
+                  authUser={authUser}
+                  userProfile={userProfile}
+                  tickets={tickets}
+                  userVotes={userVotes}
+                  myTicketIds={myTicketIds}
+                  onAddTicket={handleAddTicket}
+                  onUpvoteTicket={handleUpvoteTicket}
+                  onRateTicket={(id, rating) => handleUpdateTicket(id, { rating })}
+                />
+              ) : activeTab === "LEADERBOARD" ? (
+                <LeaderboardSection
+                  deptPhones={deptPhones}
+                  tickets={tickets}
+                  userVotes={userVotes}
+                  unlockedDepts={unlockedDepts}
+                  onUpvoteTicket={handleUpvoteTicket}
+                  onUpdateTicket={handleUpdateTicket}
+                  onNavigateToDept={(deptKey) => setActiveTab(deptKey)}
+                />
+              ) : activeTab === "ANALYTICS" ? (
+                <AnalyticsSection tickets={tickets} />
+              ) : activeTab === "PROFILE" ? (
+                <UserProfileSection
+                  authUser={authUser}
+                  userProfile={userProfile}
+                  tickets={tickets}
+                  onProfileUpdated={(updated) => setUserProfile(updated)}
+                />
+              ) : activeTab === "EMERGENCY" ? (
+                <EmergencyDirectorySection userPhone={userProfile?.phoneNumber} />
+              ) : (
+                <DepartmentSection
+                  deptPhones={deptPhones}
+                  key={activeTab}
+                  department={DEPARTMENTS[activeTab]}
+                  userProfile={userProfile}
+                  tickets={tickets}
+                  unlockedDepts={unlockedDepts}
+                  onUnlock={handleUnlockDept}
+                  onLock={handleLockDept}
+                  onUpdateTicket={handleUpdateTicket}
+                />
+              )}
+              </Suspense>
+            </div>
+            <aside className="min-w-0 lg:col-span-3 lg:sticky lg:top-28">
+              <AnnouncementPanel
+                isDeanUnlocked={Boolean(unlockedDepts.DEAN)}
+                deanName={userProfile?.name || DEPARTMENTS.DEAN?.pocName}
+                onOpenDean={() => setActiveTab("DEAN")}
+              />
+            </aside>
+          </div>
         </main>
       </div>
       <Suspense fallback={null}>
