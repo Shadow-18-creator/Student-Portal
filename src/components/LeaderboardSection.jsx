@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { DEPARTMENTS } from "../../department.js";
+import { classifyQuery } from "../../classifier.js";
 import { getSlaStatus } from "../utils/sla.js";
 import {
   SEVERITY_OPTIONS,
@@ -56,6 +57,7 @@ export default function LeaderboardSection({
   const [severityFilter, setSeverityFilter] = useState("ALL");
   const [page, setPage] = useState(1);
   const [selectedTicketId, setSelectedTicketId] = useState(null);
+  const [reevaluating, setReevaluating] = useState(false);
 
   const isAnyAdminUnlocked =
     Boolean(unlockedDepts.DEAN) ||
@@ -581,17 +583,38 @@ export default function LeaderboardSection({
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    const cat = selectedTicket.category;
-                    setSelectedTicketId(null);
-                    onNavigateToDept(cat);
-                  }}
-                  className="w-full cursor-pointer rounded-xl bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-700"
-                >
-                  Open {selectedTicket.category} Management Dashboard →
-                </button>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    disabled={reevaluating}
+                    onClick={async () => {
+                      setReevaluating(true);
+                      try {
+                        const res = await classifyQuery(selectedTicket.queryText);
+                        await onUpdateTicket(selectedTicket.id, {
+                          severity: res.severity,
+                          source: res.source,
+                        });
+                      } finally {
+                        setReevaluating(false);
+                      }
+                    }}
+                    className="cursor-pointer rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-60"
+                  >
+                    {reevaluating ? "Re-evaluating..." : "↻ Re-evaluate Severity"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cat = selectedTicket.category;
+                      setSelectedTicketId(null);
+                      onNavigateToDept(cat);
+                    }}
+                    className="cursor-pointer rounded-xl bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-700"
+                  >
+                    Open {selectedTicket.category} Dashboard →
+                  </button>
+                </div>
               </div>
             ) : (
               <p className="mt-5 rounded-xl border border-slate-200/70 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500">

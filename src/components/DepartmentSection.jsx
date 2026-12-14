@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DEPARTMENTS } from "../../department.js";
+import { classifyQuery } from "../../classifier.js";
 import { getSlaStatus } from "../utils/sla.js";
 import {
   SEVERITY_STYLES,
@@ -31,6 +32,8 @@ export default function DepartmentSection({
   const [savedNotice, setSavedNotice] = useState({});
   const [rerouteTargets, setRerouteTargets] = useState({});
   const [expandedTimelineId, setExpandedTimelineId] = useState(null);
+  const [reevaluatingId, setReevaluatingId] = useState(null);
+  const [reevalMessage, setReevalMessage] = useState({});
 
   if (!department) {
     return null;
@@ -81,6 +84,27 @@ export default function DepartmentSection({
     setTimeout(() => {
       setSavedNotice((prev) => ({ ...prev, [ticket.id]: false }));
     }, 2000);
+  }
+
+  async function handleReevaluateSeverity(ticket) {
+    if (reevaluatingId === ticket.id) return;
+    setReevaluatingId(ticket.id);
+    try {
+      const result = await classifyQuery(ticket.queryText);
+      const changed = result.severity !== ticket.severity;
+      await onUpdateTicket(ticket.id, {
+        severity: result.severity,
+        source: result.source,
+      });
+      setReevalMessage((prev) => ({
+        ...prev,
+        [ticket.id]: changed
+          ? `Updated to ${result.severity} (${result.source})`
+          : `Confirmed ${result.severity} (${result.source})`,
+      }));
+    } finally {
+      setReevaluatingId(null);
+    }
   }
 
   function handleReroute(ticket) {
@@ -435,7 +459,7 @@ export default function DepartmentSection({
 
                   <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <label
                           htmlFor={`status-${ticket.id}`}
                           className="text-xs font-medium text-slate-600"
@@ -456,6 +480,21 @@ export default function DepartmentSection({
                             </option>
                           ))}
                         </select>
+                        <button
+                          type="button"
+                          disabled={reevaluatingId === ticket.id}
+                          onClick={() => handleReevaluateSeverity(ticket)}
+                          className="cursor-pointer rounded-lg border border-indigo-200 bg-indigo-50/80 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {reevaluatingId === ticket.id
+                            ? "Re-evaluating..."
+                            : "↻ Re-evaluate Severity"}
+                        </button>
+                        {reevalMessage[ticket.id] && (
+                          <span className="text-[11px] font-medium text-emerald-700">
+                            {reevalMessage[ticket.id]}
+                          </span>
+                        )}
                       </div>
 
                       {/* Department Re-Routing */}

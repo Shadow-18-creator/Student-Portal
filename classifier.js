@@ -1,38 +1,38 @@
 // Weighted Multi-Signal Rule Engine (Offline Fail-Safe Classifier)
 const CATEGORY_RULES = {
   IT: [
-    { pattern: /(wifi|wi-fi|internet|lan|network|router|bandwidth|ethernet)/g, weight: 3 },
+    { pattern: /(wifi|wi-fi|internet|lan|network|router|bandwidth|ethernet|\bnet\b)/g, weight: 3 },
     { pattern: /(portal|login|password|account|otp|server|website|app|erp)/g, weight: 2 },
     { pattern: /(projector|computer|lab pc|printer|smartboard|hdmi|software)/g, weight: 2 },
   ],
   EXAM: [
-    { pattern: /(hall ticket|admit card|exam|revaluation|marksheet|transcript)/g, weight: 3 },
+    { pattern: /(hall ticket|admit card|exam|pariksha|revaluation|marksheet|transcript)/g, weight: 3 },
     { pattern: /(marks|grade|cgpa|sgpa|result|attendance|syllabus|backlog|supplementary)/g, weight: 2 },
     { pattern: /(subject code|elective|invigilator|seating|timetable|date sheet)/g, weight: 2 },
   ],
   HOSTEL: [
-    { pattern: /(mess|food|dinner|lunch|breakfast|meal|canteen|roti|dal|rice|kitchen)/g, weight: 3 },
-    { pattern: /(hostel|warden|roommate|curfew|dorm|laundry|bed|mattress)/g, weight: 2 },
+    { pattern: /(mess|food|khana|dinner|lunch|breakfast|nashta|meal|canteen|roti|chappati|sabzi|dal|chawal|rice|thali|kitchen)/g, weight: 3 },
+    { pattern: /(hostel|warden|roommate|curfew|dorm|kamra|laundry|bed|mattress)/g, weight: 2 },
   ],
   MAINTENANCE: [
-    { pattern: /(water cooler|plumber|pipe|leak|leaking|washroom|toilet|drain|sewage)/g, weight: 3 },
-    { pattern: /(fan|ac|air conditioner|light|bulb|tube|switch|socket|door|window|lock|lift|elevator)/g, weight: 2 },
-    { pattern: /(spark|electric|short circuit|wiring|ceiling|wall|bench|chair)/g, weight: 2 },
+    { pattern: /(water cooler|paani|pani|plumber|pipe|nal|leak|leaking|washroom|toilet|drain|sewage)/g, weight: 3 },
+    { pattern: /(fan|pankha|ac|air conditioner|light|bulb|tube|switch|socket|door|darwaza|window|lock|lift|elevator)/g, weight: 2 },
+    { pattern: /(spark|electric|bijli|karant|short circuit|wiring|ceiling|chhat|wall|bench|chair)/g, weight: 2 },
   ],
 };
 
 const CRITICAL_PATTERNS = [
-  /(dead|mouse|rat|lizard|cockroach|insect|worm|maggot|frog|snake)/,
-  /(contaminat|poison|rotten|spoil|stale|mold|fungus|vomit|diarrhea|sick|food poisoning)/,
-  /(spark|fire|smoke|burn|shock|short circuit|gas leak|flood|burst|collapse)/,
+  /(dead|mara hua|mari hui|mouse|chuha|rat|lizard|chipkali|cockroach|insect|keeda|keede|worm|maggot|frog|snake)/,
+  /(contaminat|poison|zeher|rotten|spoil|stale|mold|fungus|vomit|ulti|diarrhea|sick|tabiyat kharab|food poisoning)/,
+  /(spark|fire|aag|smoke|burn|shock|karant|short circuit|gas leak|flood|burst|collapse)/,
   /(emergency|urgent|medical|ambulance|blood|bleeding|unconscious|faint|injury)/,
-  /(ragging|harass|assault|threat|stalk|abuse|security|intruder|danger)/,
+  /(ragging|harass|assault|marpeet|threat|stalk|abuse|security|intruder|danger)/,
   /(tomorrow|today).*(exam|hall ticket|admit card)|(exam|hall ticket|admit card).*(tomorrow|today)/,
 ];
 
 const HIGH_PATTERNS = [
-  /(broken|not working|stopped working|down|outage|since yesterday|days|no water|no power|blackout)/,
-  /(leaking|overflow|clogged|choked|undercooked|raw|dirty|smell|stink|unhygienic|locked out)/,
+  /(broken|toota|tuta|not working|stopped working|down|outage|since yesterday|days|no water|paani nahi|pani nahi|no power|bijli nahi|blackout)/,
+  /(leaking|overflow|clogged|choked|undercooked|raw|dirty|ganda|kachra|smell|stink|badbu|unhygienic|locked out|kharab hai|band hai)/,
   /(wrong.*subject|missing.*code|cannot login|blocked)/,
 ];
 
@@ -40,8 +40,20 @@ const LOW_PATTERNS = [
   /(request|suggestion|feedback|slow|minor|clean|dust|paint|upgrade|feature)/,
 ];
 
+/**
+ * Removes negated phrases (e.g. "no fire", "not urgent", "not an emergency")
+ * before evaluating severity patterns so false alarms don't trigger Critical.
+ */
+function stripNegatedPhrases(lower) {
+  return lower.replace(
+    /\b(no|not|never|without|neither|nor)\s+(an?\s+|any\s+)?[a-z]+(\s+[a-z]+)?/g,
+    " "
+  );
+}
+
 export function keywordClassify(text) {
   const lower = text.toLowerCase();
+  const severityText = stripNegatedPhrases(lower);
 
   // 1. Weighted Category Scoring (picks highest-scoring department)
   let category = "MAINTENANCE";
@@ -61,17 +73,17 @@ export function keywordClassify(text) {
     }
   }
 
-  // 2. Multi-Tier Severity Classification
+  // 2. Multi-Tier Severity Classification (using negation-stripped text)
   let severity = "Medium";
   let reasoning = "Moderate issue matched via offline rule engine.";
 
-  if (CRITICAL_PATTERNS.some((rx) => rx.test(lower))) {
+  if (CRITICAL_PATTERNS.some((rx) => rx.test(severityText))) {
     severity = "Critical";
     reasoning = "Matched critical health, safety, biohazard, or urgent exam rule.";
-  } else if (HIGH_PATTERNS.some((rx) => rx.test(lower))) {
+  } else if (HIGH_PATTERNS.some((rx) => rx.test(severityText))) {
     severity = "High";
     reasoning = "Matched major service disruption or facility failure rule.";
-  } else if (LOW_PATTERNS.some((rx) => rx.test(lower))) {
+  } else if (LOW_PATTERNS.some((rx) => rx.test(severityText))) {
     severity = "Low";
     reasoning = "Matched minor request or suggestion rule.";
   }
