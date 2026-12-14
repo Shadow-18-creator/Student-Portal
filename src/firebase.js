@@ -28,7 +28,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { INITIAL_TICKETS } from "../department.js";
-import { idbDeleteOutbox, idbPutOutbox, idbSetMeta, registerBackgroundSync } from "./utils/offlineIdb.js";
+import { idbDeleteOutbox, idbGetAllOutbox, idbPutOutbox, idbSetMeta, registerBackgroundSync } from "./utils/offlineIdb.js";
 import {
   createSupabaseTicket,
   getSupabaseProfile,
@@ -96,6 +96,34 @@ const TICKETS_CACHE_KEY = "student_portal_tickets_cache";
 
 function cleanTicketForIdb(t) { const c = { ...t }; delete c.pendingSync; return c; }
 
+if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    if (event.data?.type === "OUTBOX_SYNCED") {
+      const syncedIds = event.data.syncedIds || [];
+      const current = getOfflineQueue();
+      const remaining = current.filter((t) => !syncedIds.includes(t.id));
+      setOfflineQueue(remaining);
+      window.dispatchEvent(new Event("supabase-refresh-tickets"));
+    }
+  });
+}
+
+async function queueTicketOffline(ticket) {
+  const queuedTicket = { ...ticket, pendingSync: true };
+  const existing = getOfflineQueue().filter((t) => t.id !== ticket.id);
+  setOfflineQueue([queuedTicket, ...existing]);
+  const prof = ticket.studentUid
+    ? readLocal(PROFILE_CACHE_PREFIX + ticket.studentUid, null)
+    : null;
+  await idbPutOutbox({
+    id: ticket.id,
+    ticket: cleanTicketForIdb(queuedTicket),
+    profile: prof,
+  });
+  await registerBackgroundSync();
+  return queuedTicket;
+}
+
 export function getOfflineQueue() {
   return readLocal(OFFLINE_QUEUE_KEY, []);
 }
@@ -158,6 +186,9 @@ export async function syncOfflineQueue() {
 
   setOfflineQueue(remaining);
   window.dispatchEvent(new Event("local-tickets-change"));
+  if (syncedCount > 0) {
+    window.dispatchEvent(new Event("supabase-refresh-tickets"));
+  }
   return syncedCount;
 }
 
@@ -397,12 +428,7 @@ export function subscribeTickets(callback) {
 export async function createTicketInDb(ticket) {
   const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
   if (isOffline && (isSupabaseConfigured || (isFirebaseConfigured && db))) {
-    const queuedTicket = { ...ticket, pendingSync: true };
-    setOfflineQueue([queuedTicket, ...getOfflineQueue()]);
-    const prof = ticket.studentUid ? readLocal(PROFILE_CACHE_PREFIX + ticket.studentUid, null) : null;
-    await idbPutOutbox({ id: ticket.id, ticket: cleanTicketForIdb(queuedTicket), profile: prof });
-    await registerBackgroundSync();
-    return queuedTicket;
+    return await queueTicketOffline(ticket);
   }
   try {
     if (isSupabaseConfigured) {
@@ -420,9 +446,7 @@ export async function createTicketInDb(ticket) {
     window.dispatchEvent(new Event("local-tickets-change"));
   } catch (err) {
     if (isSupabaseConfigured || (isFirebaseConfigured && db)) {
-      const queuedTicket = { ...ticket, pendingSync: true };
-      setOfflineQueue([queuedTicket, ...getOfflineQueue()]);
-      return queuedTicket;
+      return await queueTicketOffline(ticket);
     }
     throw err;
   }

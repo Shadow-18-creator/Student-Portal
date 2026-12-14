@@ -48,6 +48,20 @@ export async function idbPutOutbox(item) {
   }
 }
 
+export async function idbGetAllOutbox() {
+  try {
+    const db = await openDb();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(OUTBOX_STORE, "readonly");
+      const req = tx.objectStore(OUTBOX_STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => resolve([]);
+    });
+  } catch {
+    return [];
+  }
+}
+
 export async function idbDeleteOutbox(id) {
   try {
     const db = await openDb();

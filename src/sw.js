@@ -76,12 +76,13 @@ async function flushOutboxInBackground() {
     Prefer: "resolution=merge-duplicates",
   };
 
+  const syncedIds = [];
   for (const item of items) {
     const { ticket, profile } = item;
     if (!ticket) continue;
 
     if (profile && ticket.studentUid) {
-      const profRes = await fetch(`${cfg.url}/rest/v1/profiles`, {
+      const profRes = await fetch(`${cfg.url}/rest/v1/profiles?on_conflict=uid`, {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -99,7 +100,7 @@ async function flushOutboxInBackground() {
       if (!profRes.ok) throw new Error("Profile sync failed");
     }
 
-    const ticketRes = await fetch(`${cfg.url}/rest/v1/tickets`, {
+    const ticketRes = await fetch(`${cfg.url}/rest/v1/tickets?on_conflict=id`, {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -126,6 +127,13 @@ async function flushOutboxInBackground() {
 
     if (!ticketRes.ok) throw new Error("Ticket sync failed");
     await deleteOutbox(db, item.id);
+    syncedIds.push(item.id);
+  }
+  if (syncedIds.length > 0) {
+    const clients = await self.clients.matchAll({ type: "window" });
+    for (const c of clients) {
+      c.postMessage({ type: "OUTBOX_SYNCED", syncedIds });
+    }
   }
 }
 

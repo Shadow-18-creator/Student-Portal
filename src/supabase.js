@@ -121,6 +121,10 @@ export function subscribeSupabaseTickets(callback) {
   }
 
   fetchAndEmit();
+  const onRefresh = () => fetchAndEmit();
+  if (typeof window !== "undefined") {
+    window.addEventListener("supabase-refresh-tickets", onRefresh);
+  }
 
   const channel = supabase
     .channel("public:tickets")
@@ -129,11 +133,18 @@ export function subscribeSupabaseTickets(callback) {
       { event: "*", schema: "public", table: "tickets" },
       () => {
         fetchAndEmit();
+  const onRefresh = () => fetchAndEmit();
+  if (typeof window !== "undefined") {
+    window.addEventListener("supabase-refresh-tickets", onRefresh);
+  }
       }
     )
     .subscribe();
 
   return () => {
+    if (typeof window !== "undefined") {
+      window.removeEventListener("supabase-refresh-tickets", onRefresh);
+    }
     supabase.removeChannel(channel);
   };
 }
