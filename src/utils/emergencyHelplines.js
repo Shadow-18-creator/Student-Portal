@@ -89,7 +89,7 @@ export function detectEmergencyType(text) {
   if (!clean.trim()) return null;
 
   if (
-    /(medical|ambulance|bleeding|blood|khoon|unconscious|behosh|faint|fainted|dizzy|chakkar|seizure|fits|mirgi|injury|injured|fracture|fractured|broken\s*(bone|arm|leg|hand|foot|wrist|ankle|rib|nose|jaw|collarbone|finger|toe|neck|back|spine)|bone\s*(got\s*)?(broken|broke|fractured|cracked)|broke\s*(my|his|her|a)?\s*(bone|arm|leg|hand|foot|wrist|ankle)|dislocat|concussion|head\s*injury|chest\s*pain|heart\s*attack|cardiac|breathing|suffocat|asthma|saans|choking|overdose|poison|zeher|food\s*poisoning|vomit|ulti|diarrhea|dehydrat|high\s*fever|tabiyat\s*kharab|hospital|doctor|first\s*aid|burn\s*injury|electrocut|snake\s*bite|dog\s*bite|suicide|self\s*harm)/.test(
+    /(medical|ambulance|bleeding|blood|khoon|unconscious|behosh|faint|fainted|dizzy|chakkar|seizure|fits|mirgi|injury|injured|fracture|fractured|broken\s*(bone|arm|leg|hand|foot|wrist|ankle|rib|nose|jaw|collarbone|finger|toe|neck|back|spine)|bone\s*(got\s*)?(broken|broke|fractured|cracked)|haddi\s*(toot|tuti|broken)|broke\s*(my|his|her|a)?\s*(bone|arm|leg|hand|foot|wrist|ankle)|dislocat|moch|concussion|head\s*injury|sar\s*pe\s*chot|chest\s*pain|seene\s*me\s*dard|heart\s*attack|cardiac|breathing|breathless|suffocat|asthma|saans|choking|overdose|poison|zeher|food\s*poisoning|vomit|ulti|diarrhea|dast|dehydrat|high\s*fever|tabiyat\s*kharab|hospital|doctor|first\s*aid|burn\s*injury|jal\s*gaya|electrocut|snake\s*bite|saamp|dog\s*bite|suicide|self\s*harm|khudkushi)/.test(
       clean
     )
   ) {
@@ -105,7 +105,7 @@ export function detectEmergencyType(text) {
   }
 
   if (
-    /(police|ragging|harass|assault|marpeet|beating|threat|stalk|abuse|molest|eve\s*teasing|intruder|trespass|weapon|knife|gun|fight|violence|theft|stole|stolen|chori|robbery|snatch|kidnap|blackmail)/.test(
+    /(police|ragging|harass|assault|attack|hamla|marpeet|maara|peeta|beating|jhagda|ladai|threat|dhamki|stalk|peecha|abuse|molest|eve\s*teasing|chedkhani|chhedkhani|intruder|trespass|weapon|knife|chaku|gun|bandook|fight|violence|theft|stole|stolen|chor|chori|robbery|loot|snatch|kidnap|blackmail)/.test(
       clean
     )
   ) {

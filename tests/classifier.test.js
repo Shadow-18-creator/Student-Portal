@@ -57,5 +57,10 @@ describe("Smart Rule Engine & Emergency Detection", () => {
     expect(keywordClassify("Need marksheet revaluation and teacher internal marks update").category).toBe("EXAM");
     expect(keywordClassify("Outpass gate pass and bedbug issue in hostel").category).toBe("HOSTEL");
     expect(keywordClassify("Geyser MCB tripping and washroom drain cleaning repair").category).toBe("MAINTENANCE");
+    expect(keywordClassify("Fallen tree branch and broken bench carpentry in garden").category).toBe("MAINTENANCE");
+    expect(keywordClassify("Hostel me dost behosh ho gaya hai aur haddi toot gayi").category).toBe("MEDICAL");
+    expect(keywordClassify("Senior ne marpeet aur dhamki di hai, laptop chori ho gaya").category).toBe("DISCIPLINARY");
+    expect(detectEmergencyType("Haddi toot gayi aur khoon beh raha hai")).toBe("MEDICAL");
+    expect(detectEmergencyType("Senior marpeet aur dhamki de raha hai")).toBe("POLICE");
   });
 });

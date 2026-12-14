@@ -1,6 +1,6 @@
 # Student Portal — AI Query Raising & Department Segregation
 
-An offline-capable, full-stack campus grievance and query management platform built with **React**, **Tailwind CSS**, **Vite PWA**, **Firebase Auth & App Check**, **Supabase Postgres & Storage**, and **Vercel Serverless Functions**.
+A zero-friction campus grievance, emergency triage, and department resolution platform built with **React**, **Tailwind CSS**, **Firebase Auth & App Check**, **Supabase Postgres & Storage**, and **Vercel Serverless Functions**.
 
 - **Live App:** https://student-query-portal-three.vercel.app
 - **Repository:** https://github.com/Shadow-18-creator/Student-Portal
@@ -8,44 +8,49 @@ An offline-capable, full-stack campus grievance and query management platform bu
 
 ---
 
+## Core Vision & Workflow
+
+In a college campus, students shouldn't have to figure out which office handles what, and administrators shouldn't have to manually sort hundreds of complaints.
+
+1. **Describe the Problem in Plain English (or Hinglish):** Logged-in students type their issue into a single text box (with optional photo evidence) — their verified profile is automatically retrieved and linked.
+2. **Automatic AI Triage & Routing (`classifier.js`):** A 5-stage AI chain (`Gemini 2.5 Pro` → `2.5 Flash` → `2.0 Flash` → `2.0 Flash-Lite` → offline `Smart Rule Engine`) reads the query, determines **severity** (`Low`, `Medium`, `High`, `Critical`) and **target SLA**, and routes it straight to the responsible department:
+   - **`IT`** — Wi-Fi/network, college portal/ERP/website outages, login/OTP, lab hardware, and **administrative documentation** (roll numbers, ID cards, document submission/records).
+   - **`EXAM`** — Exams, hall tickets, marksheets, grades, revaluation, timetables, attendance, and **academic/teacher/subject issues**.
+   - **`HOSTEL`** — Mess food quality/hygiene, hostel rooms, warden, curfew, outpass, laundry, and pests.
+   - **`MAINTENANCE`** — Plumbing, water coolers, washrooms, electrical fixtures, AC/fans, carpentry (doors, locks, benches), lifts, cleaning/housekeeping, and gardens/grounds.
+   - **`MEDICAL`** — Injuries, fractures, illness, fainting, bleeding, ambulance, and campus health center needs (`1h` SLA).
+   - **`DISCIPLINARY`** — Violence, assault, fights, ragging, harassment, threats, theft, weapons, and campus security (`2h` SLA).
+   - **`DEAN`** — Master Admin oversight across all campus departments and SLA escalations.
+3. **Prioritization & Resolution:** Issues surface on **Most Upvoted** and **Most Critical** leaderboards, while department dashboards sort by severity, track SLA timers, preserve remark history, and send browser/email alerts for `Critical` incidents.
+
+---
+
 ## Key Features
 
-### 1. Authentication & Campus Profile
-- **Firebase Auth:** Sign In, Create Account, and Passwordless **Email Link** login for College Outlook Email IDs, protected with **Google reCAPTCHA Enterprise** and **Firebase App Check**.
-- **First-Time Onboarding:** Collects Full Name, College Email ID, Branch, Year, Class & Section, Roll Number, and private Phone Number.
-- **My Profile (`👤 Profile`):** Locked verified campus details, editable phone number, and separated **Current Ongoing Tickets** & **Past Resolved Tickets**.
+### 1. Authentication, Privacy & Admin Traceability
+- **Firebase Auth & App Check:** Email/Password and Passwordless Email Link login protected with **Google reCAPTCHA Enterprise**.
+- **Confidential Public Feed + Admin Lookup:** Public ticket cards and search keep students anonymous (`Campus Student (Anonymous)`) to prevent peer retaliation, while unlocked Department/Dean dashboards reveal the verified student's name, branch/year/roll, email, and `📞` phone number (with full admin search).
+- **My Profile (`👤 Profile`):** Locked verified campus details, editable private phone number, and **Current Ongoing** vs **Past Resolved** tickets.
 
-### 2. Smart Triage Agent & Streamlined Query Raising
-- **Auto-Linked Identity:** Logged-in students only type their query (plus optional photo evidence uploaded to **Supabase Storage** `ticket-attachments`); their verified profile is automatically attached on ticket creation.
-- **5-Stage AI Fallback Chain (`classifier.js`):**
-  1. `gemini-2.5-pro`
-  2. `gemini-2.5-flash`
-  3. `gemini-2.0-flash`
-  4. `gemini-2.0-flash-lite`
-  5. **Weighted Multi-Signal `Smart Rule Engine`** (offline fail-safe with negation handling, Hinglish campus slang, and a safety escalation guard).
-- **Duplicate Detection:** Suggests upvoting matching active tickets before creating duplicates.
-- **Routed & Point-of-Contact Card:** Displays matched department, officer name, office room, email, severity badge, and target SLA hours.
+### 2. Emergency Helplines (Online & Offline)
+- **Live Pop-Up While Typing:** Detects `MEDICAL`, `FIRE`, and `POLICE` emergencies (in English and Hinglish, e.g. *"bone got broken"*, *"haddi toot gayi"*, *"marpeet"*, *"short circuit"*) and displays one-tap `tel:` cards.
+- **Dedicated `🚨 Emergency` Directory:** Lists national toll-free numbers (`112`, `108`, `102`, `101`, `100`, `1091`, `1800-180-5522`) alongside campus helper numbers routed with the user's caller ID.
 
-### 3. Offline-First PWA, Background Sync & Cellular SMS Fallback
-- **Service Worker (`src/sw.js`):** Precaches the app shell via `vite-plugin-pwa` (`injectManifest`) with automatic reload on updates.
-- **Offline Queue & Timeout Protection:** Offline or dropped-connection queries fall back to the offline `Smart Rule Engine` immediately (6s AI timeout, 8s API timeout), save to `localStorage` + IndexedDB (`student-portal-offline-db`), and auto-sync once Firebase Auth hydrates back online.
-- **Offline Cellular SMS Routing & Admin SMS Intake:** When offline, students get a one-tap `sms:` button pre-filled with `[SP-SMS|<CATEGORY>|<SEVERITY>]` addressed to the department's `pocPhone`. Admins view incoming SMS (from Twilio/Android SMS Forwarder webhooks or manual paste) in **SMS / Offline Intake**, verify the sender's phone against `public.profiles`, run online AI classification, and promote it to a standard ticket without exposing PII publicly.
+### 3. Offline Fallback & Cellular SMS Routing
+- **PWA Offline Queue (`src/sw.js`):** When campus Wi-Fi/mobile data drops, queries classify locally via `Smart Rule Engine`, save to `localStorage` + IndexedDB (`student-portal-offline-db`), and auto-sync once connectivity and auth restore.
+- **Cellular SMS Fallback (`api/sms-intake.js`, `SmsIntakePanel.jsx`):** Offline submissions offer a one-tap `sms:` link pre-addressed to the department's intake number. Admins can receive SMS via webhook (Twilio / Android SMS Forwarder) or paste them into **Admin Query Raiser**, which verifies the sender's phone against `public.profiles`, runs online AI triage, and posts a standard ticket without exposing PII publicly.
 
-### 4. Emergency Helplines (Online & Offline)
-- **Live Pop-Up While Typing:** Detects `MEDICAL`, `FIRE`, and `POLICE` keywords offline in milliseconds and surfaces one-tap `tel:` call cards.
-- **Dedicated `🚨 Emergency` Directory:** Lists Toll-Free National (`112`, `108`, `102`, `101`, `100`, `1091`, `1800-180-5522`) and Campus/Local numbers, routing calls with the user's profile phone number.
+### 4. Performance, Light/Dark Mode & Security
+- **Mobile-First Speed:** Optimistic UI for upvotes and status updates, 8-item ticket pagination, `content-visibility: auto` on cards, lazy-loaded modals, deferred reCAPTCHA/App Check, and no GPU-heavy `backdrop-blur` or fixed gradients.
+- **Light & Dark Mode (`🌙 / ☀️`):** Persisted in `localStorage` (`student_portal_theme`).
+- **Hardened Backend:** Firebase JWT verification (`jose`), `SUPABASE_SERVICE_ROLE_KEY` server isolation, private `ticket-attachments` bucket with 300s signed URLs (`/api/attachments`), `CRON_SECRET`-protected SLA escalation, and rate-limited `/api/alert`.
 
-### 5. Dual Leaderboards, Department Admin, Analytics & Theme
-- **Dual Leaderboards (`🏆 Leaderboard`):** **Most Upvoted Issues** (1 active vote per user) and **Most Critical Issues** (ranked by unresolved urgency, severity, and SLA age), with filters, pagination, and role-gated modal controls.
-- **Anonymous Public Feed + Admin Student Lookup:** Public ticket cards and search hide student names, emails, and phone numbers (`Campus Student (Anonymous)`), while unlocked **Department Dashboards (`IT`, `HOSTEL`, `EXAM`, `MAINTENANCE`, `DEAN`)** reveal full student details and include an admin search bar (name, roll, email, phone, or ticket ID).
-- **Analytics (`📊 Analytics`):** Campus KPIs, department resolution progress, severity breakdown, and CSV/JSON export.
-- **Light & Dark Mode (`🌙 / ☀️`):** Persisted in `localStorage` (`student_portal_theme`) with Tailwind v4 `@custom-variant dark` styling.
+---
 
-### 6. Security & Performance Architecture
-- **Server-Side Firebase JWT Verification:** `/api/profile`, `/api/tickets`, `/api/alert`, `/api/attachments`, and `/api/sms-intake` verify Firebase ID tokens via `jose` against Google's JWKS before acting with `SUPABASE_SERVICE_ROLE_KEY`.
-- **Alert, Cron & Private Attachment Hardening:** `/api/alert` enforces an official department `pocEmail` allowlist and per-user rate limiting; `/api/escalate-sla` requires `CRON_SECRET` and uses `SUPABASE_SERVICE_ROLE_KEY`; `ticket-attachments` is a private bucket with ticket-scoped folder, MIME-type, and 5 MB size limits, viewed via short-lived signed URLs from `/api/attachments`.
-- **Supabase RLS & Contact Isolation:** Direct `anon` writes are revoked (`supabase/lockdown_rls.sql`); `public.public_tickets` excludes PII; student phone numbers are stored in `public.ticket_private_contacts` (no public `SELECT`) and fetched only via the passcode-verified `get_department_ticket_phones` RPC.
-- **Speed & Mobile Optimizations:** Optimistic UI for upvotes and admin updates, 12-item ticket feed pagination (**Show More Tickets**), encrypted local profile cache (`AES-GCM`), lazy-loaded route/modal chunks (`EmergencyModal` split from `EmergencyAlertPopup`), and a lightweight CSS gradient backdrop.
+## Future Possibilities
+
+- **Native Android App:** On the web, a browser cannot open an uncached site without an initial internet connection, and browsers cannot send SMS silently in the background. Moving the student client to a lightweight **native Android app** will allow students to open the portal 100% offline anytime, dispatch cellular SMS routing natively without browser prompts, and sync seamlessly with the existing Supabase + AI backend once back online.
+- **Role-Based Department Admin Accounts:** Replace the current department passcodes with a Supabase `admin_roles` table mapped directly to verified faculty/proctor/warden email accounts.
 
 ---
 
@@ -72,7 +77,7 @@ An offline-capable, full-stack campus grievance and query management platform bu
 │   │                           # UserProfileModal, TicketAttachmentImage, AuthGate, ProfileSetup
 │   ├── utils/                  # sla, duplicateCheck, leaderboard, emergencyHelplines, smsOffline,
 │   │                           # offlineIdb, localCrypto, recaptcha, ticketStyles
-│   ├── App.jsx                 # Main navigation, auth/profile gates, notifications & lazy routes
+│   ├── App.jsx                 # Main navigation, auth/profile gates, theme toggle, optimistic UI & lazy routes
 │   ├── firebase.js             # Firebase Auth/App Check & offline-queued API client
 │   ├── supabase.js             # Supabase Realtime listener, Storage upload & RPC client
 │   └── sw.js                   # Custom Workbox Service Worker + Background Sync

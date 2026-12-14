@@ -49,33 +49,53 @@ const CATEGORY_RULES = {
     },
   ],
   MAINTENANCE: [
-    // Water, Plumbing & Cleaning / Housekeeping
+    // Plumbing, Water & Sanitation
     {
-      pattern: /(water cooler|water purifier|\bro\b|paani|pani|plumber|plumbing|pipe|tap|nal|leak|leaking|seepage|washroom|toilet|bathroom|urinal|flush|drain|sewage|gutter|motor|pump|clean|cleaning|sweeper|housekeeping|garbage|dustbin|repair)/g,
+      pattern: /(water cooler|cooler|water purifier|\bro\b|drinking water|paani|pani|plumber|plumbing|pipe|tap|toti|nal|leak|leaking|seepage|tapak|overflow|flooded|washroom|toilet|bathroom|latrine|urinal|flush|commode|basin|sink|drain|naali|nali|sewage|gutter|choked|clogged|jammed|motor|pump|overhead tank|tanki)/g,
       weight: 3,
     },
-    // Electrical, Fans, AC & Lighting
+    // Electrical Fixtures, Fans, AC & Power
     {
-      pattern: /(fan|pankha|\bac\b|air conditioner|geyser|heater|light|bulb|tube|tubelight|switch|socket|plug|mcb|fuse|generator|ups|inverter|voltage)/g,
+      pattern: /(fan|pankha|exhaust|\bac\b|air conditioner|cooling|thermostat|geyser|heater|light|bulb|tube|tubelight|led|switch|socket|plug|extension|mcb|fuse|tripping|generator|ups|inverter|voltage|fluctuation|spark|sparking|electric|bijli|karant|short circuit|wiring|open wire|loose wire)/g,
       weight: 2,
     },
-    // Civil, Carpentry, Lifts & Electrical Hazards
+    // Carpentry, Furniture, Civil & Lifts
     {
-      pattern: /(spark|sparking|electric|bijli|karant|short circuit|wiring|door|darwaza|window|khidki|glass|lock|latch|lift|elevator|ceiling|chhat|wall|floor|tile|stair|railing|bench|desk|chair|roof|streetlight)/g,
+      pattern: /(carpenter|carpentry|wood|lakdi|door|darwaza|window|khidki|glass|sheesha|mirror|lock|tala|latch|kundi|handle|hinge|kabza|cupboard|almirah|drawer|bench|desk|chair|kursi|table|mez|podium|blackboard|whiteboard|lift|elevator|ceiling|chhat|plaster|wall|deewar|tile|floor|farsh|stair|seedhi|railing|roof|paint|whitewash)/g,
+      weight: 2,
+    },
+    // Cleaning, Housekeeping, Garden & Grounds
+    {
+      pattern: /(clean|cleaning|safai|sweeper|jhadoo|mop|housekeeping|garbage|kachra|trash|dustbin|kooda|stink|badbu|smell|dirty|ganda|mud|keechad|corridor|balcony|terrace|garden|park|lawn|grass|ghaas|tree|ped|branch|parking|road|pothole|gaddha|streetlight|boundary wall|repair|fix|toota|tuta|kharab)/g,
       weight: 2,
     },
   ],
   MEDICAL: [
-    // Medical Emergencies, Injuries & Health Center
+    // Trauma, Fractures, Bones, Cuts & Pain (English + Hinglish)
     {
-      pattern: /(medical|ambulance|hospital|doctor|nurse|clinic|health center|first aid|medicine|injury|injured|fracture|fractured|broken\s*(bone|arm|leg|hand|foot|wrist|ankle|rib)|bone\s*(got\s*)?(broken|broke)|bleeding|blood|khoon|unconscious|behosh|faint|fainted|chest pain|heart attack|breathing|asthma|saans|choking|poison|zeher|food poisoning|vomit|ulti|diarrhea|fever|bukhar|tabiyat kharab|burn injury|electrocut|snake bite|dog bite|seizure|fits|concussion)/g,
+      pattern: /(bone|haddi|fracture|fractured|broken\s*(bone|arm|leg|hand|foot|wrist|ankle|rib|nose|jaw|collarbone|finger|toe|neck|back|spine)|bone\s*(got\s*)?(broken|broke)|sprain|moch|dislocat|swelling|soojan|sujan|bruise|cut|wound|ghav|zakhm|bleed|bleeding|blood|khoon|stitches|tanke|head injury|sar pe chot|concussion|accident|fell down|gir gaya|gir gayi|chot|injury|injured|hurt|chest pain|seene me dard|stomach pain|pet dard)/g,
+      weight: 4,
+    },
+    // Acute Symptoms, Illness & Poisoning
+    {
+      pattern: /(unconscious|behosh|faint|fainted|chakkar|dizzy|dizziness|seizure|fits|mirgi|heart attack|cardiac|stroke|breathing|breathless|saans|ghutan|suffocat|asthma|inhaler|choking|allergy|anaphylaxis|overdose|poison|zeher|food poisoning|vomit|vomiting|ulti|nausea|diarrhea|loose motion|dast|dehydrat|heatstroke|high fever|fever|bukhar|tabiyat kharab|bimar|sick|migraine|low bp|panic attack|suicide|self harm|khudkushi)/g,
+      weight: 4,
+    },
+    // Burns, Bites & Medical Facilities
+    {
+      pattern: /(burn injury|burned|jal gaya|scald|acid burn|electric shock|electrocut|snake bite|saamp|dog bite|kutta|rabies|medical|ambulance|hospital|doctor|nurse|clinic|dispensary|infirmary|health center|sickbay|first aid|medicine|dawai|dava|injection|bandage|patti|oxygen|stretcher|wheelchair|casualty)/g,
       weight: 4,
     },
   ],
   DISCIPLINARY: [
-    // Violence, Assault, Ragging, Theft & Security
+    // Violence, Assault, Fights, Ragging & Harassment (English + Hinglish)
     {
-      pattern: /(violence|assault|marpeet|fight|fighting|beating|ragging|harass|harassment|bullying|bully|abuse|molest|eve teasing|threat|threatening|stalk|stalking|weapon|knife|gun|theft|stole|stolen|chori|robbery|snatch|intruder|trespass|vandalism|alcohol|drugs|indiscipline|security breach|police)/g,
+      pattern: /(violence|violent|assault|attack|hamla|marpeet|maara|peeta|beat|beating|slap|thappad|punch|fight|fighting|jhagda|ladai|brawl|riot|clash|bullying|bully|ragging|harass|harassment|torture|molest|molestation|eve teasing|chedkhani|chhedkhani|badtameezi|misbehave|stalk|stalking|peecha|threat|threaten|dhamki|blackmail|extortion|kidnap|abduct)/g,
+      weight: 4,
+    },
+    // Theft, Weapons, Trespassing & Campus Misconduct
+    {
+      pattern: /(theft|thief|chor|chori|stole|stolen|stealing|robbery|loot|snatch|snatching|missing laptop|missing phone|missing wallet|missing bag|missing cycle|missing bike|break in|tala toda|weapon|knife|chaku|gun|bandook|pistol|danda|intruder|trespass|trespassing|outsider|vandalism|todfod|tod phod|alcohol|sharab|drunk|nasha|drugs|ganja|indiscipline|misconduct|proctor|police|security breach)/g,
       weight: 4,
     },
   ],
@@ -83,10 +103,10 @@ const CATEGORY_RULES = {
 
 const CRITICAL_PATTERNS = [
   /(dead|mara hua|mari hui|mouse|chuha|rat|lizard|chipkali|cockroach|insect|keeda|keede|worm|maggot|frog|snake)/,
-  /(contaminat|poison|zeher|rotten|spoil|stale|mold|fungus|vomit|ulti|diarrhea|sick|tabiyat kharab|food poisoning)/,
-  /(spark|fire|aag|smoke|burn|shock|karant|short circuit|gas leak|lpg|explosion|blast|flood|burst|collapse)/,
-  /(emergency|urgent|medical|ambulance|blood|bleeding|khoon|unconscious|behosh|faint|injury|injured|fracture|fractured|broken\s*(bone|arm|leg|hand|foot|wrist|ankle)|bone\s*(got\s*)?(broken|broke)|chest\s*pain|heart\s*attack|breathing|suicide)/,
-  /(ragging|harass|assault|marpeet|threat|stalk|abuse|molest|security|intruder|danger|weapon|knife|gun|robbery)/,
+  /(contaminat|poison|zeher|rotten|spoil|stale|mold|fungus|vomit|ulti|diarrhea|loose motion|dast|sick|tabiyat kharab|food poisoning)/,
+  /(spark|fire|aag|smoke|dhua|burn|shock|karant|short circuit|gas leak|lpg|explosion|blast|flood|burst|collapse)/,
+  /(emergency|urgent|medical|ambulance|blood|bleeding|khoon|unconscious|behosh|faint|injury|injured|fracture|fractured|broken\s*(bone|arm|leg|hand|foot|wrist|ankle|rib)|bone\s*(got\s*)?(broken|broke)|haddi|seizure|fits|mirgi|chest\s*pain|heart\s*attack|breathing|saans|choking|snake\s*bite|suicide|khudkushi)/,
+  /(ragging|harass|assault|violence|attack|hamla|marpeet|beat|beating|jhagda|ladai|threat|dhamki|stalk|abuse|molest|chedkhani|security|intruder|danger|weapon|knife|chaku|gun|robbery|loot|kidnap)/,
   /(tomorrow|today).*(exam|hall ticket|admit card)|(exam|hall ticket|admit card).*(tomorrow|today)/,
 ];
 
@@ -156,21 +176,21 @@ export function keywordClassify(text) {
 }
 
 const TRIAGE_PROMPT = (text) => `You are a Senior Campus Triage & Risk-Assessment Agent for a college student portal.
-Carefully think through the real-world consequences and select the exact responsible department:
+Understand plain English and Hinglish (e.g., "haddi toot gayi", "marpeet", "paani nahi", "chori") and route to the SINGLE most appropriate department:
 
-Department routing rules:
-- "MEDICAL": Medical emergencies, injuries, broken bones, bleeding, fainting, illness, food poisoning symptoms, ambulance, clinic, or health center needs.
-- "DISCIPLINARY": Violence, assault, physical fights, ragging, harassment, bullying, threats, theft/robbery, weapons, trespassing, vandalism, or campus security/indiscipline.
-- "MAINTENANCE": Physical repairs, cleaning/housekeeping, plumbing, water coolers, washrooms, electrical fixtures, fans/AC, lifts, doors, benches, and civil upkeep.
-- "IT": IT services not working, Wi-Fi/LAN outages, college portal/website/ERP down, login/password/OTP/email issues, lab hardware, AND administrative documentation (roll number assignment, ID cards, document submission/verification, portal records).
-- "EXAM": Exams, hall tickets, admit cards, marksheets, grades, revaluation, timetables, syllabus, attendance, AND academic/teacher/faculty/class/subject issues.
-- "HOSTEL": Hostel mess/food quality, hostel rooms, warden, curfew, outpass, laundry, and hostel pests.
+Department routing rules & boundaries:
+1. "MEDICAL": Any medical emergency, injury, broken bone, sprain, bleeding, fainting, dizziness, fever, food poisoning, seizure, burn, bite, ambulance, doctor, medicine, or campus health center request.
+2. "DISCIPLINARY": Violence, assault, physical fights, ragging, bullying, harassment, eve-teasing, threats, blackmail, theft/robbery, weapons, trespassing, vandalism, alcohol/drugs, or campus security/indiscipline.
+3. "MAINTENANCE": Physical repair and upkeep — plumbing, water coolers, washrooms, electrical fixtures (fans, AC, lights, MCB, wiring), carpentry (doors, windows, locks, benches, cupboards), lifts, civil repairs, cleaning/housekeeping, garbage, gardens/lawns, and campus roads/streetlights.
+4. "IT": IT services not working (Wi-Fi, LAN, router), college portal/website/ERP/LMS down, login/password/OTP/Outlook email errors, lab hardware/projectors/printers, AND administrative documentation/records (roll number assignment, ID card, document submission/verification, portal record updates).
+5. "EXAM": Exams, hall tickets, admit cards, marksheets, grades, CGPA, revaluation, timetables, date sheets, attendance/detained status, backlogs, AND academic/teacher/faculty/lecture/assignment/subject issues.
+6. "HOSTEL": Hostel mess food quality/hygiene, hostel room allotment, warden, curfew, outpass/gate pass, laundry, and hostel pests.
 
 Severity rubric:
-- "Critical": Immediate health/medical emergency, biohazard/contaminated food, violence/assault/ragging/weapons, fire/electrical danger, mass outage, or exam-blocking emergency.
-- "High": Major disruption (service down, leaking water, undercooked food, broken essential facility, theft) needing same-day action.
-- "Medium": Moderate inconvenience with a workaround.
-- "Low": Minor request, suggestion, or cosmetic issue.
+- "Critical": Immediate medical/health emergency, biohazard/contaminated food, violence/assault/ragging/weapons, fire/electrical shock hazard, mass outage, or exam-blocking emergency today/tomorrow.
+- "High": Major disruption (service down, leaking water, undercooked food, broken essential facility, theft, missing roll number before deadline) needing same-day action.
+- "Medium": Moderate inconvenience with a temporary workaround.
+- "Low": Minor request, suggestion, cosmetic paint/cleaning, or general feedback.
 
 Return ONLY valid JSON (no markdown):
 {"category": "IT" | "HOSTEL" | "EXAM" | "MAINTENANCE" | "DISCIPLINARY" | "MEDICAL", "severity": "Low" | "Medium" | "High" | "Critical", "summary": "max 8 words summary", "reasoning": "one short sentence"}
