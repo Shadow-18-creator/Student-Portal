@@ -6,6 +6,7 @@ import { findSimilarTickets } from "../utils/duplicateCheck.js";
 import { getSlaStatus } from "../utils/sla.js";
 import { detectEmergencyType } from "../utils/emergencyHelplines.js";
 import { EmergencyAlertPopup } from "./EmergencyModal.jsx";
+import TicketAttachmentImage from "./TicketAttachmentImage.jsx";
 import { executeRecaptcha } from "../utils/recaptcha.js";
 import {
   SEVERITY_STYLES,
@@ -587,14 +588,11 @@ export default function StudentPortal({
                       {ticket.queryText}
                     </p>
 
-                    {ticket.attachment?.dataUrl && (
-                      <div className="mt-2.5">
-                        <img
-                          src={ticket.attachment.dataUrl}
-                          alt={ticket.attachment.name || "Ticket attachment"}
-                          className="max-h-36 rounded-lg border border-slate-200 object-cover"
-                        />
-                      </div>
+                    {ticket.attachment && (
+                      <TicketAttachmentImage
+                        attachment={ticket.attachment}
+                        className="max-h-36 rounded-lg border border-slate-200 object-cover"
+                      />
                     )}
 
                     {ticket.remark && (

@@ -1,19 +1,33 @@
--- Step 3: Supabase Storage Bucket for Ticket Photo Attachments
-insert into storage.buckets (id, name, public)
-values ('ticket-attachments', 'ticket-attachments', true)
-on conflict (id) do nothing;
+-- Step 3: Supabase Storage Bucket for Ticket Photo Attachments (Private + Strict Limits)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'ticket-attachments',
+  'ticket-attachments',
+  false,
+  5242880, -- 5 MB max file size
+  array['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+)
+on conflict (id) do update
+set
+  public = false,
+  file_size_limit = 5242880,
+  allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
+-- Remove public anonymous read access; viewing uses short-lived signed URLs from /api/attachments
 drop policy if exists "Public read ticket attachments" on storage.objects;
-create policy "Public read ticket attachments"
-  on storage.objects for select
-  to anon, authenticated
-  using (bucket_id = 'ticket-attachments');
 
 drop policy if exists "Allow upload ticket attachments" on storage.objects;
 create policy "Allow upload ticket attachments"
   on storage.objects for insert
   to anon, authenticated
-  with check (bucket_id = 'ticket-attachments');
+  with check (
+    bucket_id = 'ticket-attachments'
+    and array_length(storage.foldername(name), 1) = 1
+    and (storage.foldername(name))[1] ~ '^TKT-[A-Za-z0-9_-]+$'
+    and lower(coalesce(metadata->>'mimetype', '')) in ('image/jpeg', 'image/png', 'image/webp', 'image/gif')
+    and coalesce((metadata->>'size')::bigint, 0) > 0
+    and coalesce((metadata->>'size')::bigint, 0) <= 5242880
+  );
 
 -- Step 4: Automated SLA Escalation Column + Function
 alter table public.tickets

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DEPARTMENTS } from "../../department.js";
+import TicketAttachmentImage from "./TicketAttachmentImage.jsx";
 import { classifyQuery } from "../../classifier.js";
 import { getSlaStatus } from "../utils/sla.js";
 import {
@@ -421,14 +422,11 @@ export default function DepartmentSection({
                     </button>
                   </div>
 
-                  {ticket.attachment?.dataUrl && (
-                    <div className="mt-2.5">
-                      <img
-                        src={ticket.attachment.dataUrl}
-                        alt={ticket.attachment.name || "Ticket attachment"}
-                        className="max-h-40 rounded-lg border border-slate-200 object-cover"
-                      />
-                    </div>
+                  {ticket.attachment && (
+                    <TicketAttachmentImage
+                      attachment={ticket.attachment}
+                      className="max-h-40 rounded-lg border border-slate-200 object-cover"
+                    />
                   )}
 
                   {ticket.remark && (

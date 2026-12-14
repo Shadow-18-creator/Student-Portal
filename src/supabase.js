@@ -224,20 +224,31 @@ export async function toggleSupabaseVote(ticketId, uid, alreadyVoted) {
     .eq("id", ticketId);
   if (updErr) throw updErr;
 }
+const ALLOWED_ATTACHMENT_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
 export async function uploadTicketAttachment(file, ticketId) {
   if (!supabase || !file) return null;
+  if (!ALLOWED_ATTACHMENT_TYPES.has((file.type || "").toLowerCase())) {
+    throw new Error("Only JPEG, PNG, WEBP, or GIF images are allowed.");
+  }
+  if (file.size <= 0 || file.size > MAX_ATTACHMENT_BYTES) {
+    throw new Error("Attachment must be between 1 byte and 5 MB.");
+  }
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
   const path = `${ticketId}/${Date.now()}-${safeName}`;
   const { error } = await supabase.storage
     .from("ticket-attachments")
-    .upload(path, file, { upsert: true });
+    .upload(path, file, { contentType: file.type, upsert: true });
   if (error) throw error;
-  const { data } = supabase.storage
-    .from("ticket-attachments")
-    .getPublicUrl(path);
   return {
     name: file.name,
-    dataUrl: data?.publicUrl || "",
+    dataUrl: "",
     storagePath: path,
   };
 }

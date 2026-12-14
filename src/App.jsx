@@ -4,6 +4,7 @@ import {
   completeEmailLinkSignIn,
   createTicketInDb,
   fetchDepartmentPhones,
+  getFirebaseAuthHeaders,
   runSlaEscalation,
   getUserProfile,
   signOutUser,
@@ -175,18 +176,22 @@ export default function App() {
         newTicket.summary
       );
       if (typeof navigator === "undefined" || navigator.onLine) {
-        fetch("/api/alert", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ticketId: newTicket.id,
-            category: newTicket.category,
-            severity: newTicket.severity,
-            summary: newTicket.summary,
-            pocEmail: DEPARTMENTS[newTicket.category]?.email,
-            emergencyType: newTicket.emergencyType || null,
-          }),
-        }).catch(() => {});
+        getFirebaseAuthHeaders()
+          .then((headers) =>
+            fetch("/api/alert", {
+              method: "POST",
+              headers,
+              body: JSON.stringify({
+                ticketId: newTicket.id,
+                category: newTicket.category,
+                severity: newTicket.severity,
+                summary: newTicket.summary,
+                pocEmail: DEPARTMENTS[newTicket.category]?.email,
+                emergencyType: newTicket.emergencyType || null,
+              }),
+            })
+          )
+          .catch(() => {});
       }
     }
   }

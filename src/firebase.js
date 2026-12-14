@@ -100,7 +100,7 @@ const TICKETS_CACHE_KEY = "student_portal_tickets_cache";
 
 function cleanTicketForIdb(t) { const c = { ...t }; delete c.pendingSync; return c; }
 
-async function getFirebaseAuthHeaders() {
+export async function getFirebaseAuthHeaders() {
   if (!isFirebaseConfigured || !auth?.currentUser) {
     throw new Error("Not authenticated with Firebase");
   }
