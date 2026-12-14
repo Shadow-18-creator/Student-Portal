@@ -256,7 +256,16 @@ export default function App() {
       });
     }
 
-    await updateTicketInDb(ticketId, { ...updates, timeline: events });
+    const adminAuth = unlockedDepts.DEAN
+      ? { deptKey: "DEAN", passcode: DEPARTMENTS.DEAN?.passcode }
+      : unlockedDepts[existing.category]
+      ? {
+          deptKey: existing.category,
+          passcode: DEPARTMENTS[existing.category]?.passcode,
+        }
+      : null;
+
+    await updateTicketInDb(ticketId, { ...updates, timeline: events }, adminAuth);
   }
 
   async function handleUnlockDept(deptKey) {

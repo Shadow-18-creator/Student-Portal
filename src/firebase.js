@@ -100,6 +100,31 @@ const TICKETS_CACHE_KEY = "student_portal_tickets_cache";
 
 function cleanTicketForIdb(t) { const c = { ...t }; delete c.pendingSync; return c; }
 
+async function getFirebaseAuthHeaders() {
+  if (!isFirebaseConfigured || !auth?.currentUser) {
+    throw new Error("Not authenticated with Firebase");
+  }
+  const token = await auth.currentUser.getIdToken();
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+}
+
+async function apiRequest(path, method, body) {
+  const headers = await getFirebaseAuthHeaders();
+  const res = await fetch(path, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json.error || `API ${method} ${path} failed (${res.status})`);
+  }
+  return json;
+}
+
 if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", (event) => {
     if (event.data?.type === "OUTBOX_SYNCED") {
@@ -158,13 +183,17 @@ export async function syncOfflineQueue() {
       const cleanTicket = { ...ticket };
       delete cleanTicket.pendingSync;
       if (isSupabaseConfigured) {
-        if (cleanTicket.studentUid) {
-          const cachedProf = readLocal(PROFILE_CACHE_PREFIX + cleanTicket.studentUid, null);
+        if (isFirebaseConfigured && auth?.currentUser) {
+          const cachedProf = cleanTicket.studentUid
+            ? await decryptLocalJson(PROFILE_CACHE_PREFIX + cleanTicket.studentUid, null)
+            : null;
           if (cachedProf) {
-            await saveSupabaseProfile(cleanTicket.studentUid, cachedProf);
+            await apiRequest("/api/profile", "POST", cachedProf).catch(() => {});
           }
+          await apiRequest("/api/tickets", "POST", cleanTicket);
+        } else {
+          await createSupabaseTicket(cleanTicket);
         }
-        await createSupabaseTicket(cleanTicket);
       } else if (isFirebaseConfigured && db) {
         await setDoc(doc(db, "tickets", cleanTicket.id), {
           ...cleanTicket,
@@ -325,7 +354,12 @@ export async function getUserProfile(uid) {
   try {
     let profile = null;
     if (isSupabaseConfigured) {
-      profile = await getSupabaseProfile(uid);
+      if (isFirebaseConfigured && auth?.currentUser) {
+        const res = await apiRequest("/api/profile", "GET");
+        profile = res.profile || null;
+      } else {
+        profile = await getSupabaseProfile(uid);
+      }
     } else if (isFirebaseConfigured && db) {
       const snap = await getDoc(doc(db, "users", uid));
       profile = snap.exists() ? snap.data() : null;
@@ -352,6 +386,10 @@ async function _unused_getUserProfile_legacy(uid) {
 export async function saveUserProfile(uid, profile) {
   await encryptLocalJson(PROFILE_CACHE_PREFIX + uid, { ...profile, uid });
   if (isSupabaseConfigured) {
+    if (isFirebaseConfigured && auth?.currentUser) {
+      const res = await apiRequest("/api/profile", "POST", profile);
+      return res.profile;
+    }
     return saveSupabaseProfile(uid, profile);
   }
   const record = {
@@ -436,6 +474,11 @@ export async function createTicketInDb(ticket) {
   }
   try {
     if (isSupabaseConfigured) {
+      if (isFirebaseConfigured && auth?.currentUser) {
+        const res = await apiRequest("/api/tickets", "POST", ticket);
+        window.dispatchEvent(new Event("supabase-refresh-tickets"));
+        return res;
+      }
       return await createSupabaseTicket(ticket);
     }
   if (isFirebaseConfigured && db) {
@@ -456,8 +499,22 @@ export async function createTicketInDb(ticket) {
   }
 }
 
-export async function updateTicketInDb(ticketId, updates) {
+export async function updateTicketInDb(ticketId, updates, adminAuth = null) {
   if (isSupabaseConfigured) {
+    if (isFirebaseConfigured && auth?.currentUser) {
+      const action =
+        typeof updates?.rating === "number" && Object.keys(updates).length <= 2
+          ? "rate"
+          : "admin_update";
+      const res = await apiRequest("/api/tickets", "PATCH", {
+        action,
+        ticketId,
+        updates,
+        adminAuth,
+      });
+      window.dispatchEvent(new Event("supabase-refresh-tickets"));
+      return res;
+    }
     return updateSupabaseTicket(ticketId, updates);
   }
   if (isFirebaseConfigured && db) {
@@ -474,6 +531,14 @@ export async function updateTicketInDb(ticketId, updates) {
 
 export async function toggleTicketVoteInDb(ticketId, uid, alreadyVoted) {
   if (isSupabaseConfigured) {
+    if (isFirebaseConfigured && auth?.currentUser) {
+      const res = await apiRequest("/api/tickets", "PATCH", {
+        action: "upvote",
+        ticketId,
+      });
+      window.dispatchEvent(new Event("supabase-refresh-tickets"));
+      return res;
+    }
     return toggleSupabaseVote(ticketId, uid, alreadyVoted);
   }
   if (isFirebaseConfigured && db) {
