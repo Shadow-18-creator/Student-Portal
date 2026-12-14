@@ -4,6 +4,7 @@ An offline-capable, full-stack campus grievance and query management platform bu
 
 - **Live App:** https://student-query-portal-three.vercel.app
 - **Repository:** https://github.com/Shadow-18-creator/Student-Portal
+- **Technical Docs & Security Audit:** [DOCS.md](./DOCS.md)
 
 ---
 
@@ -97,3 +98,7 @@ An offline-capable, full-stack campus grievance and query management platform bu
    npm run dev
    ```
    *(For full `/api/*` serverless testing locally, run `npx vercel dev`.)*
+5. **Run automated tests:**
+   ```bash
+   npm test
+   ```
