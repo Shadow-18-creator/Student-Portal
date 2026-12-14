@@ -169,11 +169,17 @@ export default function App() {
         },
       ],
     };
-    await createTicketInDb(ticketWithTimeline);
-    if (newTicket.severity === "Critical" || newTicket.emergencyType) {
+    const saved = await createTicketInDb(ticketWithTimeline);
+    const finalId = saved?.id || newTicket.id;
+    const finalCategory = saved?.category || newTicket.category;
+    const finalSeverity = saved?.severity || newTicket.severity;
+    const finalSummary = saved?.summary || newTicket.summary;
+    const finalEmergencyType = saved?.emergencyType ?? newTicket.emergencyType ?? null;
+
+    if (finalSeverity === "Critical" || finalEmergencyType) {
       sendBrowserNotification(
-        `[${newTicket.emergencyType || newTicket.severity}] ${newTicket.id}`,
-        newTicket.summary
+        `[${finalEmergencyType || finalSeverity}] ${finalId}`,
+        finalSummary
       );
       if (typeof navigator === "undefined" || navigator.onLine) {
         getFirebaseAuthHeaders()
@@ -182,18 +188,19 @@ export default function App() {
               method: "POST",
               headers,
               body: JSON.stringify({
-                ticketId: newTicket.id,
-                category: newTicket.category,
-                severity: newTicket.severity,
-                summary: newTicket.summary,
-                pocEmail: DEPARTMENTS[newTicket.category]?.email,
-                emergencyType: newTicket.emergencyType || null,
+                ticketId: finalId,
+                category: finalCategory,
+                severity: finalSeverity,
+                summary: finalSummary,
+                pocEmail: DEPARTMENTS[finalCategory]?.email,
+                emergencyType: finalEmergencyType,
               }),
             })
           )
           .catch(() => {});
       }
     }
+    return saved;
   }
 
   async function handleUpvoteTicket(ticketId) {

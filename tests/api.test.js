@@ -58,6 +58,113 @@ describe("API Endpoint Authorization & Validation", () => {
     expect(res.statusCode).toBe(401);
   });
 
+  it("returns authenticated tickets on GET /api/tickets without student_phone or other users voted_by", async () => {
+    authModule.verifyFirebaseToken.mockResolvedValueOnce({
+      uid: "student-1",
+      email: "student@college.edu",
+    });
+
+    authModule.getServiceSupabase.mockReturnValueOnce({
+      from: () => ({
+        select: () => ({
+          order: async () => ({
+            data: [
+              {
+                id: "TKT-101",
+                student_uid: "student-1",
+                student_name: "Aarav",
+                student_email: "aarav@college.edu",
+                student_profile: null,
+                query_text: "Wi-Fi down",
+                summary: "Wi-Fi down",
+                category: "IT",
+                severity: "High",
+                status: "Open",
+                upvotes: 2,
+                voted_by: ["student-1", "other-student-uid"],
+                remark: "",
+                attachment: null,
+                rating: null,
+                source: "Classifier",
+                timeline: [],
+                escalated_at: null,
+                created_at: "2026-12-14T00:00:00.000Z",
+              },
+            ],
+            error: null,
+          }),
+        }),
+      }),
+    });
+
+    const res = createMockRes();
+    await ticketsHandler({ method: "GET", headers: {} }, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.tickets).toHaveLength(1);
+    expect(res.body.tickets[0].studentPhone).toBeUndefined();
+    expect(res.body.tickets[0].votedBy).toEqual(["student-1"]);
+  });
+
+  it("ignores forged client ticket id, category, and severity on POST /api/tickets", async () => {
+    authModule.verifyFirebaseToken.mockResolvedValueOnce({
+      uid: "student-1",
+      email: "student@college.edu",
+    });
+
+    let insertedRow = null;
+    const mockSupabase = {
+      from(table) {
+        if (table === "profiles") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: null }),
+              }),
+            }),
+          };
+        }
+        if (table === "tickets") {
+          return {
+            insert: async (row) => {
+              insertedRow = row;
+              return { error: null };
+            },
+          };
+        }
+        return { upsert: async () => ({ error: null }) };
+      },
+    };
+    authModule.getServiceSupabase.mockReturnValueOnce(mockSupabase);
+
+    const res = createMockRes();
+    await ticketsHandler(
+      {
+        method: "POST",
+        headers: {},
+        body: {
+          id: "TKT-101",
+          category: "IT",
+          severity: "Low",
+          queryText: "Dead mouse found in hostel mess dinner food!",
+        },
+      },
+      res
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.id).not.toBe("TKT-101");
+    expect(res.body.id).toMatch(/^TKT-[0-9a-f-]{36}$/i);
+    expect(res.body.category).toBe("HOSTEL");
+    expect(res.body.severity).toBe("Critical");
+    expect(res.body.slaHours).toBe(6);
+    expect(insertedRow.id).toBe(res.body.id);
+    expect(insertedRow.category).toBe("HOSTEL");
+    expect(insertedRow.severity).toBe("Critical");
+  });
+
   it("rejects unauthenticated POST /api/alert with 401", async () => {
     const req = { method: "POST", headers: {}, body: {} };
     const res = createMockRes();

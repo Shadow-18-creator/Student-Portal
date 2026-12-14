@@ -117,7 +117,6 @@ async function flushOutboxInBackground() {
         student_uid: ticket.studentUid || null,
         student_name: ticket.studentName,
         student_email: ticket.studentEmail || "",
-        student_phone: ticket.studentPhone || "",
         student_profile: ticket.studentProfile || null,
         query_text: ticket.queryText,
         summary: ticket.summary,

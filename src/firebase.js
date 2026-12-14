@@ -430,6 +430,39 @@ export function subscribeTickets(callback) {
   window.addEventListener("offline-queue-change", onQueueChange);
 
   if (isSupabaseConfigured) {
+    if (isFirebaseConfigured && auth?.currentUser) {
+      let stopped = false;
+      const fetchProtected = async () => {
+        if (stopped) return;
+        try {
+          const res = await apiRequest("/api/tickets", "GET");
+          if (!stopped && Array.isArray(res?.tickets)) {
+            emitWithOffline(
+              res.tickets.length > 0
+                ? res.tickets
+                : INITIAL_TICKETS.map((t) => ({ ...t, votedBy: [] }))
+            );
+          }
+        } catch {
+          // Fallback to sanitized public_tickets if API is unreachable
+        }
+      };
+      fetchProtected();
+      const onRefresh = () => fetchProtected();
+      window.addEventListener("supabase-refresh-tickets", onRefresh);
+      const timer = setInterval(() => {
+        if (typeof document === "undefined" || document.visibilityState === "visible") {
+          fetchProtected();
+        }
+      }, 20000);
+      return () => {
+        stopped = true;
+        clearInterval(timer);
+        window.removeEventListener("supabase-refresh-tickets", onRefresh);
+        window.removeEventListener("offline-queue-change", onQueueChange);
+      };
+    }
+
     const unsub = subscribeSupabaseTickets(emitWithOffline);
     return () => {
       window.removeEventListener("offline-queue-change", onQueueChange);

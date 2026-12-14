@@ -1,5 +1,28 @@
+import crypto from "node:crypto";
 import { DEPARTMENTS } from "../department.js";
+import { classifyQuery } from "../classifier.js";
 import { getServiceSupabase, verifyFirebaseToken } from "./_auth.js";
+
+const VALID_CATEGORIES = new Set(Object.keys(DEPARTMENTS));
+const VALID_SEVERITIES = new Set(["Low", "Medium", "High", "Critical"]);
+const TICKET_ATTACHMENT_PATH_RE = /^TKT-[A-Za-z0-9_-]+\/[A-Za-z0-9._-]+$/;
+
+function sanitizeAttachment(att) {
+  if (!att || typeof att !== "object") return null;
+  const name = typeof att.name === "string" ? att.name.slice(0, 180) : "";
+  const storagePath =
+    typeof att.storagePath === "string" &&
+    !att.storagePath.includes("..") &&
+    TICKET_ATTACHMENT_PATH_RE.test(att.storagePath)
+      ? att.storagePath
+      : "";
+  const dataUrl =
+    typeof att.dataUrl === "string" && att.dataUrl.startsWith("data:image/")
+      ? att.dataUrl
+      : "";
+  if (!storagePath && !dataUrl) return null;
+  return { name, dataUrl, storagePath };
+}
 
 export default async function handler(req, res) {
   let verified;
@@ -11,12 +34,65 @@ export default async function handler(req, res) {
 
   const supabase = getServiceSupabase();
 
-  // Create Ticket (student_uid is enforced from verified Firebase token)
+  // Read Tickets (authenticated via Firebase JWT; excludes legacy student_phone & raw voted_by)
+  if (req.method === "GET") {
+    const { data, error } = await supabase
+      .from("tickets")
+      .select(
+        "id, student_uid, student_name, student_email, student_profile, query_text, summary, category, severity, status, upvotes, voted_by, remark, attachment, rating, source, timeline, escalated_at, created_at"
+      )
+      .order("created_at", { ascending: false });
+    if (error) return res.status(500).json({ error: error.message });
+
+    const tickets = (data || []).map((row) => {
+      const votedBy = Array.isArray(row.voted_by) ? row.voted_by : [];
+      return {
+        id: row.id,
+        studentUid: row.student_uid || "",
+        studentName: row.student_name || "",
+        studentEmail: row.student_email || "",
+        studentProfile: row.student_profile || null,
+        queryText: row.query_text,
+        summary: row.summary,
+        category: row.category,
+        severity: row.severity,
+        status: row.status,
+        upvotes: row.upvotes ?? 0,
+        votedBy: votedBy.includes(verified.uid) ? [verified.uid] : [],
+        remark: row.remark || "",
+        attachment: row.attachment || null,
+        rating: row.rating ?? undefined,
+        source: row.source || "Classifier",
+        timeline: Array.isArray(row.timeline) ? row.timeline : [],
+        escalatedAt: row.escalated_at || null,
+        createdAt: row.created_at,
+      };
+    });
+
+    return res.status(200).json({ ok: true, tickets });
+  }
+
+  // Create Ticket (server generates ID & derives category, severity, SLA via classifier)
   if (req.method === "POST") {
     const t = req.body || {};
-    if (!t.id || !t.queryText || !t.category || !t.severity) {
-      return res.status(400).json({ error: "Missing required ticket fields" });
+    const queryText =
+      typeof t.queryText === "string" ? t.queryText.trim().slice(0, 2000) : "";
+    if (!queryText) {
+      return res.status(400).json({ error: "Missing required queryText" });
     }
+
+    const classification = await classifyQuery(queryText);
+    const category = VALID_CATEGORIES.has(classification?.category)
+      ? classification.category
+      : "MAINTENANCE";
+    const severity = VALID_SEVERITIES.has(classification?.severity)
+      ? classification.severity
+      : "Medium";
+    const slaHours = DEPARTMENTS[category]?.slaHours ?? 24;
+    const summary = String(classification?.summary || queryText).slice(0, 120);
+    const source = String(classification?.source || "Smart Rule Engine");
+    const serverTicketId = `TKT-${crypto.randomUUID()}`;
+    const createdAt = new Date().toISOString();
 
     const { data: prof } = await supabase
       .from("profiles")
@@ -25,13 +101,12 @@ export default async function handler(req, res) {
       .maybeSingle();
 
     const row = {
-      id: String(t.id),
+      id: serverTicketId,
       student_uid: verified.uid,
       student_name: prof
         ? `${prof.name} (${prof.year} ${prof.branch} · ${prof.section}, Roll: ${prof.roll_number})`
         : String(t.studentName || verified.email || "Student"),
       student_email: prof?.college_email || verified.email || "",
-      student_phone: "",
       student_profile: prof
         ? {
             name: prof.name,
@@ -43,24 +118,27 @@ export default async function handler(req, res) {
             phoneNumber: "",
           }
         : null,
-      query_text: String(t.queryText).slice(0, 2000),
-      summary: String(t.summary || t.queryText).slice(0, 120),
-      category: String(t.category),
-      severity: String(t.severity),
+      query_text: queryText,
+      summary,
+      category,
+      severity,
       status: "Open",
       upvotes: 0,
       voted_by: [],
       remark: "",
-      attachment: t.attachment || null,
+      attachment: sanitizeAttachment(t.attachment),
       rating: null,
-      source: String(t.source || "Classifier"),
-      timeline: Array.isArray(t.timeline) ? t.timeline : [],
-      created_at: t.createdAt || new Date().toISOString(),
+      source,
+      timeline: [
+        {
+          action: `Ticket created & routed to ${category} (SLA: ${slaHours}h)`,
+          at: createdAt,
+        },
+      ],
+      created_at: createdAt,
     };
 
-    const { error } = await supabase
-      .from("tickets")
-      .upsert(row, { onConflict: "id" });
+    const { error } = await supabase.from("tickets").insert(row);
     if (error) return res.status(500).json({ error: error.message });
 
     const phone = prof?.phone_number || t.studentPhone || "";
@@ -74,7 +152,17 @@ export default async function handler(req, res) {
       );
     }
 
-    return res.status(200).json({ ok: true, id: row.id });
+    return res.status(200).json({
+      ok: true,
+      id: row.id,
+      category: row.category,
+      severity: row.severity,
+      slaHours,
+      summary: row.summary,
+      source: row.source,
+      emergencyType: classification?.emergencyType || null,
+      createdAt: row.created_at,
+    });
   }
 
   // Update Ticket / Toggle Vote / Rate

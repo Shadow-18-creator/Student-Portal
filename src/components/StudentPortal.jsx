@@ -144,17 +144,18 @@ export default function StudentPortal({
         createdAt: new Date().toISOString(),
       };
 
-      await onAddTicket(newTicket);
+      const saved = await onAddTicket(newTicket);
+      const finalCategory = saved?.category || newTicket.category;
       setRoutedResult({
-        ticketId: newTicket.id,
-        severity: newTicket.severity,
-        summary: newTicket.summary,
-        source: newTicket.source,
-        department: matchedDept,
-        rawCategory: newTicket.category,
+        ticketId: saved?.id || newTicket.id,
+        severity: saved?.severity || newTicket.severity,
+        summary: saved?.summary || newTicket.summary,
+        source: saved?.source || newTicket.source,
+        department: DEPARTMENTS[finalCategory] || matchedDept,
+        rawCategory: finalCategory,
         studentName: newTicket.studentName,
         studentEmail: newTicket.studentEmail,
-        emergencyType: classification?.emergencyType || liveEmergencyType,
+        emergencyType: saved?.emergencyType ?? classification?.emergencyType ?? liveEmergencyType,
       });
       setQueryText("");
       setAttachment(null);

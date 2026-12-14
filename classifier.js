@@ -155,7 +155,11 @@ const MODEL_CHAIN = [
 // Primary Smart Triage Agent:
 // Gemini 2.5 Pro -> Gemini 2.5 Flash -> Gemini 2.0 Flash -> Gemini 2.0 Flash-Lite -> Weighted Rule Engine
 export async function classifyQuery(text) {
-  const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+  const apiKey =
+    (typeof import.meta !== "undefined" && import.meta.env?.VITE_GEMINI_API_KEY) ||
+    (typeof process !== "undefined" &&
+      (process.env?.GEMINI_API_KEY || process.env?.VITE_GEMINI_API_KEY)) ||
+    "";
   const ruleCheck = keywordClassify(text);
 
   if (!apiKey) {

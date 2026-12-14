@@ -16,9 +16,8 @@ function mapRowToTicket(row) {
   return {
     id: row.id,
     studentUid: row.student_uid || "",
-    studentName: row.student_name,
+    studentName: row.student_name || "Campus Student",
     studentEmail: row.student_email || "",
-    studentPhone: row.student_phone || "",
     studentProfile: row.student_profile || null,
     queryText: row.query_text,
     summary: row.summary,
@@ -43,7 +42,6 @@ function mapTicketToRow(ticket) {
     student_uid: ticket.studentUid || null,
     student_name: ticket.studentName,
     student_email: ticket.studentEmail || "",
-    student_phone: "",
     student_profile: ticket.studentProfile ? { ...ticket.studentProfile, phoneNumber: "" } : null,
     query_text: ticket.queryText,
     summary: ticket.summary,
@@ -107,7 +105,7 @@ export function subscribeSupabaseTickets(callback) {
 
   async function fetchAndEmit() {
     const { data, error } = await supabase
-      .from("tickets")
+      .from("public_tickets")
       .select("*")
       .order("created_at", { ascending: false });
     if (error) {
@@ -115,11 +113,7 @@ export function subscribeSupabaseTickets(callback) {
       return;
     }
     if (!data || data.length === 0) {
-      const seedRows = INITIAL_TICKETS.map((t) => mapTicketToRow({ ...t, votedBy: [] }));
-      const { error: seedErr } = await supabase.from("tickets").upsert(seedRows);
-      if (!seedErr) {
-        callback(INITIAL_TICKETS.map((t) => ({ ...t, votedBy: [] })));
-      }
+      callback(INITIAL_TICKETS.map((t) => ({ ...t, votedBy: [] })));
       return;
     }
     callback(data.map(mapRowToTicket));
