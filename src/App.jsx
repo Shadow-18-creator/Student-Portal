@@ -20,7 +20,7 @@ import DepartmentSection from "./components/DepartmentSection.jsx";
 import LeaderboardSection from "./components/LeaderboardSection.jsx";
 import AnalyticsSection from "./components/AnalyticsSection.jsx";
 import EmergencyModal, { EmergencyDirectorySection } from "./components/EmergencyModal.jsx";
-import UserProfileModal from "./components/UserProfileModal.jsx";
+import UserProfileModal, { UserProfileSection } from "./components/UserProfileModal.jsx";
 
 const NOTIFS_KEY = "student_portal_notifications";
 
@@ -551,6 +551,19 @@ export default function App() {
 
                 <button
                   type="button"
+                  onClick={() => setActiveTab("PROFILE")}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all ${
+                    activeTab === "PROFILE"
+                      ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/80"
+                      : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+                  }`}
+                >
+                  <span>👤</span>
+                  <span>Profile</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setActiveTab("EMERGENCY")}
                   className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all ${
                     activeTab === "EMERGENCY"
@@ -630,6 +643,13 @@ export default function App() {
             />
           ) : activeTab === "ANALYTICS" ? (
             <AnalyticsSection tickets={tickets} />
+          ) : activeTab === "PROFILE" ? (
+            <UserProfileSection
+              authUser={authUser}
+              userProfile={userProfile}
+              tickets={tickets}
+              onProfileUpdated={(updated) => setUserProfile(updated)}
+            />
           ) : activeTab === "EMERGENCY" ? (
             <EmergencyDirectorySection userPhone={userProfile?.phoneNumber} />
           ) : (
