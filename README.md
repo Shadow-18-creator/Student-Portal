@@ -26,9 +26,10 @@ An offline-capable, full-stack campus grievance and query management platform bu
 - **Duplicate Detection:** Suggests upvoting matching active tickets before creating duplicates.
 - **Routed & Point-of-Contact Card:** Displays matched department, officer name, office room, email, severity badge, and target SLA hours.
 
-### 3. Offline-First PWA & Background Sync
+### 3. Offline-First PWA, Background Sync & Cellular SMS Fallback
 - **Service Worker (`src/sw.js`):** Precaches the app shell via `vite-plugin-pwa` (`injectManifest`) with automatic reload on updates.
-- **Closed-Tab Background Sync:** Offline queries are saved to **IndexedDB** (`student-portal-offline-db`) and automatically synced to Supabase when connectivity returns—even if the tab was closed.
+- **Offline Queue & Timeout Protection:** Offline or dropped-connection queries fall back to the offline `Smart Rule Engine` immediately (6s AI timeout, 8s API timeout), save to `localStorage` + IndexedDB (`student-portal-offline-db`), and auto-sync once Firebase Auth hydrates back online.
+- **Offline Cellular SMS Routing & Admin SMS Intake:** When offline, students get a one-tap `sms:` button pre-filled with `[SP-SMS|<CATEGORY>|<SEVERITY>]` addressed to the department's `pocPhone`. Admins view incoming SMS (from Twilio/Android SMS Forwarder webhooks or manual paste) in **SMS / Offline Intake**, verify the sender's phone against `public.profiles`, run online AI classification, and promote it to a standard ticket without exposing PII publicly.
 
 ### 4. Emergency Helplines (Online & Offline)
 - **Live Pop-Up While Typing:** Detects `MEDICAL`, `FIRE`, and `POLICE` keywords offline in milliseconds and surfaces one-tap `tel:` call cards.
@@ -43,7 +44,7 @@ An offline-capable, full-stack campus grievance and query management platform bu
 - **Server-Side Firebase JWT Verification:** `/api/profile`, `/api/tickets`, `/api/alert`, and `/api/attachments` verify Firebase ID tokens via `jose` against Google's JWKS before acting with `SUPABASE_SERVICE_ROLE_KEY`.
 - **Alert, Cron & Private Attachment Hardening:** `/api/alert` enforces an official department `pocEmail` allowlist and per-user rate limiting; `/api/escalate-sla` requires `CRON_SECRET` and uses `SUPABASE_SERVICE_ROLE_KEY`; `ticket-attachments` is a private bucket with ticket-scoped folder, MIME-type, and 5 MB size limits, viewed via short-lived signed URLs from `/api/attachments`.
 - **Supabase RLS & Contact Isolation:** Direct `anon` writes are revoked (`supabase/lockdown_rls.sql`); student phone numbers are stored in `public.ticket_private_contacts` (no public `SELECT`) and fetched only via the passcode-verified `get_department_ticket_phones` RPC.
-- **Client Cache & Rendering:** Local profile cache encrypted with Web Crypto `AES-GCM`; lazy-loaded route/tab chunks; DPR-capped, visibility-aware WebGL `CloudSky` background.
+- **Client Cache & Rendering:** Local profile cache encrypted with Web Crypto `AES-GCM`; lazy-loaded route/tab chunks; lightweight CSS sky gradient background for smooth mobile rendering.
 
 ---
 
@@ -53,20 +54,22 @@ An offline-capable, full-stack campus grievance and query management platform bu
 ├── api/
 │   ├── _auth.js                # Firebase JWT verification (jose) & service-role Supabase client
 │   ├── profile.js              # Authenticated GET/POST user profile endpoint
-│   ├── tickets.js              # Authenticated ticket create, upvote, rate & admin update
+│   ├── tickets.js              # Authenticated ticket read/create (server UUID + AI), upvote, rate & admin update
 │   ├── attachments.js          # Authenticated signed URL generator for private ticket attachments
+│   ├── sms-intake.js           # Twilio/SMS Forwarder webhook, Admin SMS inbox & phone-verified AI promotion
 │   ├── alert.js                # Authenticated, rate-limited & allowlisted critical alert endpoint
 │   └── escalate-sla.js         # Cron-secret-protected Vercel Cron SLA escalation endpoint
 ├── supabase/
 │   ├── schema.sql              # Initial profiles & tickets tables + Realtime
 │   ├── security_migration.sql  # ticket_private_contacts, passcode RPC & CHECK constraints
 │   ├── storage_and_sla.sql     # Private ticket-attachments bucket (MIME/size/path limits) & SLA RPC
-│   └── lockdown_rls.sql        # Revokes direct anon writes (enforces /api/* mutations)
+│   ├── lockdown_rls.sql        # Revokes anon writes, restricts tickets SELECT, exposes public_tickets view
+│   └── sms_intake.sql          # sms_offline_inbox table (RLS locked down to service_role)
 ├── src/
-│   ├── components/             # StudentPortal, DepartmentSection, LeaderboardSection, AnalyticsSection,
-│   │                           # EmergencyModal, UserProfileModal, TicketAttachmentImage,
-│   │                           # AuthGate, ProfileSetup, CloudSky
-│   ├── utils/                  # sla, duplicateCheck, leaderboard, emergencyHelplines,
+│   ├── components/             # StudentPortal, DepartmentSection, SmsIntakePanel, LeaderboardSection,
+│   │                           # AnalyticsSection, EmergencyModal, UserProfileModal, TicketAttachmentImage,
+│   │                           # AuthGate, ProfileSetup
+│   ├── utils/                  # sla, duplicateCheck, leaderboard, emergencyHelplines, smsOffline,
 │   │                           # offlineIdb, localCrypto, recaptcha, ticketStyles
 │   ├── App.jsx                 # Main navigation, auth/profile gates, notifications & lazy routes
 │   ├── firebase.js             # Firebase Auth/App Check & offline-queued API client
@@ -90,12 +93,13 @@ An offline-capable, full-stack campus grievance and query management platform bu
    - `VITE_GEMINI_API_KEY`
    - `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`
    - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
-   - *(Vercel server-only)* `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `RESEND_API_KEY` (optional)
+   - *(Vercel server-only)* `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `SMS_WEBHOOK_SECRET`, `RESEND_API_KEY` (optional)
 3. **Apply Supabase SQL files** (in order) in Supabase SQL Editor:
    1. `supabase/schema.sql`
    2. `supabase/security_migration.sql`
    3. `supabase/storage_and_sla.sql`
    4. `supabase/lockdown_rls.sql`
+   5. `supabase/sms_intake.sql`
 4. **Run locally:**
    ```bash
    npm run dev
