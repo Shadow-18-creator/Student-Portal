@@ -80,6 +80,57 @@ const LOCAL_AUTH_KEY = "student_portal_local_auth";
 const LOCAL_USERS_KEY = "student_portal_users";
 const LOCAL_TICKETS_KEY = "student_portal_tickets";
 
+const OFFLINE_QUEUE_KEY = "student_portal_offline_queue";
+const PROFILE_CACHE_PREFIX = "student_portal_cached_profile_";
+const TICKETS_CACHE_KEY = "student_portal_tickets_cache";
+
+export function getOfflineQueue() {
+  return readLocal(OFFLINE_QUEUE_KEY, []);
+}
+
+function setOfflineQueue(queue) {
+  writeLocal(OFFLINE_QUEUE_KEY, queue);
+  window.dispatchEvent(new Event("offline-queue-change"));
+}
+
+export function subscribeOfflineQueue(callback) {
+  callback(getOfflineQueue());
+  const handler = () => callback(getOfflineQueue());
+  window.addEventListener("offline-queue-change", handler);
+  return () => window.removeEventListener("offline-queue-change", handler);
+}
+
+export async function syncOfflineQueue() {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return 0;
+  const queue = getOfflineQueue();
+  if (!Array.isArray(queue) || queue.length === 0) return 0;
+
+  const remaining = [];
+  let syncedCount = 0;
+
+  for (const ticket of queue) {
+    try {
+      const cleanTicket = { ...ticket };
+      delete cleanTicket.pendingSync;
+      if (isSupabaseConfigured) {
+        await createSupabaseTicket(cleanTicket);
+      } else if (isFirebaseConfigured && db) {
+        await setDoc(doc(db, "tickets", cleanTicket.id), {
+          ...cleanTicket,
+          votedBy: cleanTicket.votedBy || [],
+        });
+      }
+      syncedCount++;
+    } catch {
+      remaining.push(ticket);
+    }
+  }
+
+  setOfflineQueue(remaining);
+  window.dispatchEvent(new Event("local-tickets-change"));
+  return syncedCount;
+}
+
 function readLocal(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -206,9 +257,25 @@ export async function signOutUser() {
 // --- User Profile Helpers (Auto-Retrieval Source) ---
 export async function getUserProfile(uid) {
   if (!uid) return null;
-  if (isSupabaseConfigured) {
-    return getSupabaseProfile(uid);
+  try {
+    let profile = null;
+    if (isSupabaseConfigured) {
+      profile = await getSupabaseProfile(uid);
+    } else if (isFirebaseConfigured && db) {
+      const snap = await getDoc(doc(db, "users", uid));
+      profile = snap.exists() ? snap.data() : null;
+    } else {
+      const users = readLocal(LOCAL_USERS_KEY, {});
+      profile = users[uid] || null;
+    }
+    if (profile) writeLocal(PROFILE_CACHE_PREFIX + uid, profile);
+    return profile || readLocal(PROFILE_CACHE_PREFIX + uid, null);
+  } catch {
+    return readLocal(PROFILE_CACHE_PREFIX + uid, null);
   }
+}
+
+async function _unused_getUserProfile_legacy(uid) {
   if (isFirebaseConfigured && db) {
     const snap = await getDoc(doc(db, "users", uid));
     return snap.exists() ? snap.data() : null;
@@ -218,6 +285,7 @@ export async function getUserProfile(uid) {
 }
 
 export async function saveUserProfile(uid, profile) {
+  writeLocal(PROFILE_CACHE_PREFIX + uid, { ...profile, uid });
   if (isSupabaseConfigured) {
     return saveSupabaseProfile(uid, profile);
   }
@@ -238,8 +306,32 @@ export async function saveUserProfile(uid, profile) {
 
 // --- Tickets Helpers ---
 export function subscribeTickets(callback) {
+  const emitWithOffline = (remoteList) => {
+    const list = Array.isArray(remoteList) ? remoteList : [];
+    writeLocal(TICKETS_CACHE_KEY, list);
+    const queued = getOfflineQueue();
+    const merged = [
+      ...queued.filter((q) => !list.some((r) => r.id === q.id)),
+      ...list,
+    ];
+    callback(merged);
+  };
+
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    emitWithOffline(readLocal(TICKETS_CACHE_KEY, INITIAL_TICKETS));
+  }
+
+  const onQueueChange = () => {
+    emitWithOffline(readLocal(TICKETS_CACHE_KEY, INITIAL_TICKETS));
+  };
+  window.addEventListener("offline-queue-change", onQueueChange);
+
   if (isSupabaseConfigured) {
-    return subscribeSupabaseTickets(callback);
+    const unsub = subscribeSupabaseTickets(emitWithOffline);
+    return () => {
+      window.removeEventListener("offline-queue-change", onQueueChange);
+      unsub();
+    };
   }
   if (isFirebaseConfigured && db) {
     const q = query(collection(db, "tickets"), orderBy("createdAt", "desc"));
@@ -273,9 +365,16 @@ export function subscribeTickets(callback) {
 }
 
 export async function createTicketInDb(ticket) {
-  if (isSupabaseConfigured) {
-    return createSupabaseTicket(ticket);
+  const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+  if (isOffline && (isSupabaseConfigured || (isFirebaseConfigured && db))) {
+    const queuedTicket = { ...ticket, pendingSync: true };
+    setOfflineQueue([queuedTicket, ...getOfflineQueue()]);
+    return queuedTicket;
   }
+  try {
+    if (isSupabaseConfigured) {
+      return await createSupabaseTicket(ticket);
+    }
   if (isFirebaseConfigured && db) {
     await setDoc(doc(db, "tickets", ticket.id), {
       ...ticket,
@@ -283,9 +382,17 @@ export async function createTicketInDb(ticket) {
     });
     return;
   }
-  const current = readLocal(LOCAL_TICKETS_KEY, INITIAL_TICKETS);
-  writeLocal(LOCAL_TICKETS_KEY, [ticket, ...current]);
-  window.dispatchEvent(new Event("local-tickets-change"));
+    const current = readLocal(LOCAL_TICKETS_KEY, INITIAL_TICKETS);
+    writeLocal(LOCAL_TICKETS_KEY, [ticket, ...current]);
+    window.dispatchEvent(new Event("local-tickets-change"));
+  } catch (err) {
+    if (isSupabaseConfigured || (isFirebaseConfigured && db)) {
+      const queuedTicket = { ...ticket, pendingSync: true };
+      setOfflineQueue([queuedTicket, ...getOfflineQueue()]);
+      return queuedTicket;
+    }
+    throw err;
+  }
 }
 
 export async function updateTicketInDb(ticketId, updates) {

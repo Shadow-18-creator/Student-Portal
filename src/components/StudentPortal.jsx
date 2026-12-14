@@ -526,6 +526,11 @@ export default function StudentPortal({
                             ⏱ {sla.label}
                           </span>
                         )}
+                        {ticket.pendingSync && (
+                          <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                            ⏳ Queued Offline
+                          </span>
+                        )}
                       </div>
                       <span className="text-xs text-slate-400">
                         {formatRelativeTime(ticket.createdAt)}

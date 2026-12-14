@@ -6,7 +6,9 @@ import {
   getUserProfile,
   signOutUser,
   subscribeAuth,
+  subscribeOfflineQueue,
   subscribeTickets,
+  syncOfflineQueue,
   toggleTicketVoteInDb,
   updateTicketInDb,
 } from "./firebase.js";
@@ -41,6 +43,8 @@ export default function App() {
   const [showNotifs, setShowNotifs] = useState(false);
   const [activeTab, setActiveTab] = useState("STUDENT");
   const [unlockedDepts, setUnlockedDepts] = useState({});
+  const [isOnline, setIsOnline] = useState(() => typeof navigator !== "undefined" ? navigator.onLine : true);
+  const [offlineQueue, setOfflineQueue] = useState([]);
 
   // Complete Firebase Email Link sign-in if redirected from inbox
   useEffect(() => {
@@ -66,6 +70,27 @@ export default function App() {
         setUserProfile(null);
       }
     });
+  }, []);
+
+  // Track online/offline status & auto-sync queued offline tickets
+  useEffect(() => {
+    const unsubQueue = subscribeOfflineQueue(setOfflineQueue);
+    const handleOnline = () => {
+      setIsOnline(true);
+      syncOfflineQueue();
+    };
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    if (navigator.onLine) {
+      syncOfflineQueue();
+    }
+    return () => {
+      unsubQueue();
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
   }, []);
 
   // Subscribe to Tickets (Firestore or Local DB)
@@ -296,6 +321,25 @@ export default function App() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
+                {(!isOnline || offlineQueue.length > 0) && (
+                  <div className="flex items-center gap-2 rounded-full border border-amber-200/80 bg-amber-50/90 px-3 py-1 text-xs font-medium text-amber-800 shadow-2xs">
+                    <span>{isOnline ? "⏳" : "📡"}</span>
+                    <span>
+                      {!isOnline
+                        ? `Offline Mode${offlineQueue.length > 0 ? ` · ${offlineQueue.length} queued` : ""}`
+                        : `${offlineQueue.length} queued for sync`}
+                    </span>
+                    {isOnline && offlineQueue.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => syncOfflineQueue()}
+                        className="cursor-pointer rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100"
+                      >
+                        Sync Now
+                      </button>
+                    )}
+                  </div>
+                )}
                 {/* Logged-In Profile Pill + Sign Out */}
                 <div className="flex items-center gap-2 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1 text-xs shadow-2xs">
                   <span className="font-semibold text-slate-800">
