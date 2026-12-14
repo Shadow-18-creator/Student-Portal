@@ -646,4 +646,83 @@ describe("Offline SMS Intake & Student Verification Endpoint (/api/sms-intake)",
     expect(raisedTicket.remark).toBe("");
     expect(JSON.stringify(raisedTicket.timeline)).not.toContain("9876543210");
   });
+
+  it("logs manual SMS with profile matching and dismisses SMS entries", async () => {
+    authModule.verifyFirebaseToken.mockResolvedValue({
+      uid: "admin-it-1",
+      email: "it.helpdesk@college.edu",
+    });
+
+    let dismissedPatch = null;
+    const mockSupabase = {
+      from(table) {
+        if (table === "profiles") {
+          return {
+            select: () => ({
+              neq: async () => ({
+                data: [
+                  {
+                    uid: "student-uid-21",
+                    college_email: "aarav@college.edu",
+                    name: "Aarav Mehta",
+                    branch: "CSE",
+                    year: "2nd Yr",
+                    section: "A",
+                    roll_number: "21CSE04",
+                    phone_number: "9876543210",
+                  },
+                ],
+                error: null,
+              }),
+            }),
+          };
+        }
+        if (table === "sms_offline_inbox") {
+          return {
+            insert: async () => ({ error: null }),
+            update: (patch) => {
+              dismissedPatch = patch;
+              return { eq: async () => ({ error: null }) };
+            },
+          };
+        }
+        return { upsert: async () => ({ error: null }) };
+      },
+    };
+    authModule.getServiceSupabase.mockReturnValue(mockSupabase);
+
+    const resLog = createMockRes();
+    await smsIntakeHandler(
+      {
+        method: "POST",
+        headers: {},
+        body: {
+          action: "log_manual",
+          adminAuth: { deptKey: "IT", passcode: "IT813" },
+          senderPhone: "9876543210",
+          rawSms: "[SP-SMS|IT|High] Hostel Wi-Fi is down",
+        },
+      },
+      resLog
+    );
+    expect(resLog.statusCode).toBe(200);
+    expect(resLog.body.ok).toBe(true);
+    expect(resLog.body.matchedProfile.name).toBe("Aarav Mehta");
+
+    const resDismiss = createMockRes();
+    await smsIntakeHandler(
+      {
+        method: "POST",
+        headers: {},
+        body: {
+          action: "dismiss",
+          adminAuth: { deptKey: "IT", passcode: "IT813" },
+          smsId: "SMS-101",
+        },
+      },
+      resDismiss
+    );
+    expect(resDismiss.statusCode).toBe(200);
+    expect(dismissedPatch).toEqual({ status: "Dismissed" });
+  });
 });

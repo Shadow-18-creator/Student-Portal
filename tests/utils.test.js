@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { DEPARTMENTS } from "../department.js";
 import { rankByUpvotes, rankByCriticality } from "../src/utils/leaderboard.js";
 import { getSlaStatus } from "../src/utils/sla.js";
 import { findSimilarTickets } from "../src/utils/duplicateCheck.js";
@@ -85,5 +86,17 @@ describe("Leaderboard, SLA, and Duplicate Detection", () => {
     expect(parsed.offlineCategory).toBe("HOSTEL");
     expect(parsed.offlineSeverity).toBe("Critical");
     expect(parsed.queryText).toBe("Dead mouse found in hostel mess food");
+  });
+
+  it("ensures every department has required POC, email, pocPhone, passcode, and slaHours", () => {
+    for (const key of ["IT", "HOSTEL", "EXAM", "MAINTENANCE", "DEAN"]) {
+      const dept = DEPARTMENTS[key];
+      expect(dept).toBeDefined();
+      expect(dept.pocName).toBeTruthy();
+      expect(dept.email).toContain("@college.edu");
+      expect(dept.pocPhone).toMatch(/^\+?\d{10,15}$/);
+      expect(dept.passcode).toBeTruthy();
+      expect(dept.slaHours).toBeGreaterThan(0);
+    }
   });
 });

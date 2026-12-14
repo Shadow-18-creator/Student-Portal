@@ -35,16 +35,17 @@ An offline-capable, full-stack campus grievance and query management platform bu
 - **Live Pop-Up While Typing:** Detects `MEDICAL`, `FIRE`, and `POLICE` keywords offline in milliseconds and surfaces one-tap `tel:` call cards.
 - **Dedicated `🚨 Emergency` Directory:** Lists Toll-Free National (`112`, `108`, `102`, `101`, `100`, `1091`, `1800-180-5522`) and Campus/Local numbers, routing calls with the user's profile phone number.
 
-### 5. Dual Leaderboards, Department Admin & Analytics
+### 5. Dual Leaderboards, Department Admin, Analytics & Theme
 - **Dual Leaderboards (`🏆 Leaderboard`):** **Most Upvoted Issues** (1 active vote per user) and **Most Critical Issues** (ranked by unresolved urgency, severity, and SLA age), with filters, pagination, and role-gated modal controls.
-- **Department Dashboards (`IT`, `HOSTEL`, `EXAM`, `MAINTENANCE`, `DEAN`):** Passcode-protected views with severity sorting, status updates, remark history preservation, department re-routing, **Re-evaluate Severity**, and **Needs Escalation** banners.
+- **Anonymous Public Feed + Admin Student Lookup:** Public ticket cards and search hide student names, emails, and phone numbers (`Campus Student (Anonymous)`), while unlocked **Department Dashboards (`IT`, `HOSTEL`, `EXAM`, `MAINTENANCE`, `DEAN`)** reveal full student details and include an admin search bar (name, roll, email, phone, or ticket ID).
 - **Analytics (`📊 Analytics`):** Campus KPIs, department resolution progress, severity breakdown, and CSV/JSON export.
+- **Light & Dark Mode (`🌙 / ☀️`):** Persisted in `localStorage` (`student_portal_theme`) with Tailwind v4 `@custom-variant dark` styling.
 
 ### 6. Security & Performance Architecture
-- **Server-Side Firebase JWT Verification:** `/api/profile`, `/api/tickets`, `/api/alert`, and `/api/attachments` verify Firebase ID tokens via `jose` against Google's JWKS before acting with `SUPABASE_SERVICE_ROLE_KEY`.
+- **Server-Side Firebase JWT Verification:** `/api/profile`, `/api/tickets`, `/api/alert`, `/api/attachments`, and `/api/sms-intake` verify Firebase ID tokens via `jose` against Google's JWKS before acting with `SUPABASE_SERVICE_ROLE_KEY`.
 - **Alert, Cron & Private Attachment Hardening:** `/api/alert` enforces an official department `pocEmail` allowlist and per-user rate limiting; `/api/escalate-sla` requires `CRON_SECRET` and uses `SUPABASE_SERVICE_ROLE_KEY`; `ticket-attachments` is a private bucket with ticket-scoped folder, MIME-type, and 5 MB size limits, viewed via short-lived signed URLs from `/api/attachments`.
-- **Supabase RLS & Contact Isolation:** Direct `anon` writes are revoked (`supabase/lockdown_rls.sql`); student phone numbers are stored in `public.ticket_private_contacts` (no public `SELECT`) and fetched only via the passcode-verified `get_department_ticket_phones` RPC.
-- **Client Cache & Rendering:** Local profile cache encrypted with Web Crypto `AES-GCM`; lazy-loaded route/tab chunks; lightweight CSS sky gradient background for smooth mobile rendering.
+- **Supabase RLS & Contact Isolation:** Direct `anon` writes are revoked (`supabase/lockdown_rls.sql`); `public.public_tickets` excludes PII; student phone numbers are stored in `public.ticket_private_contacts` (no public `SELECT`) and fetched only via the passcode-verified `get_department_ticket_phones` RPC.
+- **Speed & Mobile Optimizations:** Optimistic UI for upvotes and admin updates, 12-item ticket feed pagination (**Show More Tickets**), encrypted local profile cache (`AES-GCM`), lazy-loaded route/modal chunks (`EmergencyModal` split from `EmergencyAlertPopup`), and a lightweight CSS gradient backdrop.
 
 ---
 
@@ -67,8 +68,8 @@ An offline-capable, full-stack campus grievance and query management platform bu
 │   └── sms_intake.sql          # sms_offline_inbox table (RLS locked down to service_role)
 ├── src/
 │   ├── components/             # StudentPortal, DepartmentSection, SmsIntakePanel, LeaderboardSection,
-│   │                           # AnalyticsSection, EmergencyModal, UserProfileModal, TicketAttachmentImage,
-│   │                           # AuthGate, ProfileSetup
+│   │                           # AnalyticsSection, EmergencyModal, EmergencyAlertPopup,
+│   │                           # UserProfileModal, TicketAttachmentImage, AuthGate, ProfileSetup
 │   ├── utils/                  # sla, duplicateCheck, leaderboard, emergencyHelplines, smsOffline,
 │   │                           # offlineIdb, localCrypto, recaptcha, ticketStyles
 │   ├── App.jsx                 # Main navigation, auth/profile gates, notifications & lazy routes
