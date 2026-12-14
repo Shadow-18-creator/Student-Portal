@@ -31,6 +31,7 @@ export default function DepartmentSection({
   const [passcodeInput, setPasscodeInput] = useState("");
   const [error, setError] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [adminSearch, setAdminSearch] = useState("");
   const [remarkDrafts, setRemarkDrafts] = useState({});
   const [savedNotice, setSavedNotice] = useState({});
   const [rerouteTargets, setRerouteTargets] = useState({});
@@ -213,10 +214,21 @@ export default function DepartmentSection({
 
   const breachedTickets = deptTickets.filter((t) => getSlaStatus(t).isBreached);
 
-  const filteredTickets =
-    statusFilter === "All"
-      ? deptTickets
-      : deptTickets.filter((t) => t.status === statusFilter);
+  const filteredTickets = deptTickets.filter((t) => {
+    const matchesStatus = statusFilter === "All" ? true : t.status === statusFilter;
+    const q = adminSearch.trim().toLowerCase();
+    if (!q) return matchesStatus;
+    const phone = (deptPhones[t.id] || t.studentPhone || "").toLowerCase();
+    return (
+      matchesStatus &&
+      (t.id.toLowerCase().includes(q) ||
+        (t.studentName || "").toLowerCase().includes(q) ||
+        (t.studentEmail || "").toLowerCase().includes(q) ||
+        phone.includes(q) ||
+        (t.queryText || "").toLowerCase().includes(q) ||
+        (t.summary || "").toLowerCase().includes(q))
+    );
+  });
 
   const sortedTickets = [...filteredTickets].sort(
     (a, b) =>
@@ -340,7 +352,14 @@ export default function DepartmentSection({
             </button>
           </div>
           {subTab === "tickets" && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="search"
+                value={adminSearch}
+                onChange={(e) => setAdminSearch(e.target.value)}
+                placeholder="Search student name, roll, email, phone, or ID..."
+                className="w-64 rounded-full border border-slate-200 bg-slate-50/80 px-3.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none"
+              />
               {["All", ...STATUS_OPTIONS].map((status) => (
                 <button
                   key={status}

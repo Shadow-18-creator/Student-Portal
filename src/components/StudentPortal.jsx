@@ -208,8 +208,6 @@ export default function StudentPortal({
     const matchesSearch =
       !q ||
       ticket.id.toLowerCase().includes(q) ||
-      (ticket.studentName || "").toLowerCase().includes(q) ||
-      (ticket.studentEmail || "").toLowerCase().includes(q) ||
       ticket.queryText.toLowerCase().includes(q) ||
       (ticket.summary || "").toLowerCase().includes(q) ||
       deptName.toLowerCase().includes(q) ||
@@ -719,7 +717,11 @@ export default function StudentPortal({
 
                   <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
                     <div className="flex items-center gap-2">
-                      <span>Student: {ticket.studentName}</span>
+                      <span>
+                        {ticket.studentUid && authUser?.uid === ticket.studentUid
+                          ? "Raised by You (Hidden from peers)"
+                          : "Campus Student (Anonymous)"}
+                      </span>
                       <button
                         type="button"
                         onClick={() =>
