@@ -15,6 +15,7 @@ import ticketsHandler from "../api/tickets.js";
 import alertHandler, { resetAlertRateLimit } from "../api/alert.js";
 import escalateSlaHandler from "../api/escalate-sla.js";
 import attachmentsHandler from "../api/attachments.js";
+import smsIntakeHandler from "../api/sms-intake.js";
 
 function createMockRes() {
   const res = {
@@ -405,5 +406,242 @@ describe("Private Attachment Signed URL Endpoint (/api/attachments)", () => {
     expect(res.body.ok).toBe(true);
     expect(res.body.signedUrl).toContain("token=abc");
     expect(res.body.expiresIn).toBe(300);
+  });
+});
+
+describe("Offline SMS Intake & Student Verification Endpoint (/api/sms-intake)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("rejects unauthenticated GET /api/sms-intake with 401", async () => {
+    authModule.verifyFirebaseToken.mockRejectedValueOnce(
+      new Error("Missing Authorization Bearer token")
+    );
+    authModule.getServiceSupabase.mockReturnValueOnce({});
+    const res = createMockRes();
+    await smsIntakeHandler({ method: "GET", headers: {}, query: {} }, res);
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("verifies sender phone against student profile, runs AI classifier, and promotes SMS to main ticket", async () => {
+    authModule.verifyFirebaseToken.mockResolvedValueOnce({
+      uid: "admin-warden-1",
+      email: "warden.office@college.edu",
+    });
+
+    let insertedTicket = null;
+    let updatedInbox = null;
+    const mockSupabase = {
+      from(table) {
+        if (table === "sms_offline_inbox") {
+          return {
+            select: () => ({
+              eq: () => ({
+                single: async () => ({
+                  data: {
+                    id: "SMS-101",
+                    department: "HOSTEL",
+                    sender_phone: "+91 9876543210",
+                    raw_sms: "[SP-SMS|HOSTEL|Critical] Dead mouse in mess dinner",
+                    query_text: "Dead mouse in mess dinner",
+                    status: "Pending",
+                    promoted_ticket_id: null,
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+            update: (patch) => {
+              updatedInbox = patch;
+              return { eq: async () => ({ error: null }) };
+            },
+          };
+        }
+        if (table === "profiles") {
+          return {
+            select: () => ({
+              neq: async () => ({
+                data: [
+                  {
+                    uid: "student-uid-21",
+                    college_email: "aarav@college.edu",
+                    name: "Aarav Mehta",
+                    branch: "CSE",
+                    year: "2nd Yr",
+                    section: "A",
+                    roll_number: "21CSE04",
+                    phone_number: "9876543210",
+                  },
+                ],
+                error: null,
+              }),
+            }),
+          };
+        }
+        if (table === "tickets") {
+          return {
+            insert: async (row) => {
+              insertedTicket = row;
+              return { error: null };
+            },
+          };
+        }
+        return { upsert: async () => ({ error: null }) };
+      },
+    };
+    authModule.getServiceSupabase.mockReturnValueOnce(mockSupabase);
+
+    const res = createMockRes();
+    await smsIntakeHandler(
+      {
+        method: "POST",
+        headers: {},
+        body: {
+          action: "promote",
+          adminAuth: { deptKey: "HOSTEL", passcode: "HOS813" },
+          smsId: "SMS-101",
+        },
+      },
+      res
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.category).toBe("HOSTEL");
+    expect(res.body.severity).toBe("Critical");
+    expect(res.body.matchedProfile.collegeEmail).toBe("aarav@college.edu");
+    expect(insertedTicket.student_uid).toBe("student-uid-21");
+    expect(insertedTicket.student_email).toBe("aarav@college.edu");
+    expect(insertedTicket.student_name).toContain("Aarav Mehta");
+    expect(updatedInbox.status).toBe("Promoted");
+    expect(updatedInbox.promoted_ticket_id).toBe(res.body.ticketId);
+  });
+
+  it("ingests Twilio URL-encoded webhook and raises verified student ticket via raise_from_phone", async () => {
+    const origSecret = process.env.SMS_WEBHOOK_SECRET;
+    process.env.SMS_WEBHOOK_SECRET = "twilio-test-secret";
+
+    let insertedSms = null;
+    const mockSupabaseWebhook = {
+      from(table) {
+        if (table === "profiles") {
+          return {
+            select: () => ({
+              neq: async () => ({
+                data: [
+                  {
+                    uid: "student-uid-21",
+                    college_email: "aarav@college.edu",
+                    name: "Aarav Mehta",
+                    branch: "CSE",
+                    year: "2nd Yr",
+                    section: "A",
+                    roll_number: "21CSE04",
+                    phone_number: "9876543210",
+                  },
+                ],
+                error: null,
+              }),
+            }),
+          };
+        }
+        if (table === "sms_offline_inbox") {
+          return {
+            insert: async (row) => {
+              insertedSms = row;
+              return { error: null };
+            },
+          };
+        }
+        return { upsert: async () => ({ error: null }) };
+      },
+    };
+    authModule.getServiceSupabase.mockReturnValueOnce(mockSupabaseWebhook);
+
+    const resWebhook = createMockRes();
+    await smsIntakeHandler(
+      {
+        method: "POST",
+        headers: {},
+        query: { secret: "twilio-test-secret" },
+        body: "From=%2B919876543210&To=%2B911800110002&Body=Water+leak+in+Hostel+B",
+      },
+      resWebhook
+    );
+    process.env.SMS_WEBHOOK_SECRET = origSecret;
+
+    expect(resWebhook.statusCode).toBe(200);
+    expect(insertedSms.department).toBe("HOSTEL");
+    expect(insertedSms.matched_uid).toBe("student-uid-21");
+
+    // Now test Admin Query Raiser (raise_from_phone)
+    authModule.verifyFirebaseToken.mockResolvedValueOnce({
+      uid: "admin-warden-1",
+      email: "warden.office@college.edu",
+    });
+
+    let raisedTicket = null;
+    const mockSupabaseRaiser = {
+      from(table) {
+        if (table === "profiles") {
+          return {
+            select: () => ({
+              neq: async () => ({
+                data: [
+                  {
+                    uid: "student-uid-21",
+                    college_email: "aarav@college.edu",
+                    name: "Aarav Mehta",
+                    branch: "CSE",
+                    year: "2nd Yr",
+                    section: "A",
+                    roll_number: "21CSE04",
+                    phone_number: "9876543210",
+                  },
+                ],
+                error: null,
+              }),
+            }),
+          };
+        }
+        if (table === "tickets") {
+          return {
+            insert: async (row) => {
+              raisedTicket = row;
+              return { error: null };
+            },
+          };
+        }
+        if (table === "sms_offline_inbox") {
+          return { update: () => ({ eq: async () => ({ error: null }) }) };
+        }
+        return { upsert: async () => ({ error: null }) };
+      },
+    };
+    authModule.getServiceSupabase.mockReturnValueOnce(mockSupabaseRaiser);
+
+    const resRaise = createMockRes();
+    await smsIntakeHandler(
+      {
+        method: "POST",
+        headers: {},
+        body: {
+          action: "raise_from_phone",
+          adminAuth: { deptKey: "HOSTEL", passcode: "HOS813" },
+          senderPhone: "+91 9876543210",
+          queryText: "Wi-Fi router down on 3rd floor since yesterday",
+          smsId: insertedSms.id,
+        },
+      },
+      resRaise
+    );
+
+    expect(resRaise.statusCode).toBe(200);
+    expect(resRaise.body.ok).toBe(true);
+    expect(resRaise.body.category).toBe("IT");
+    expect(resRaise.body.matchedProfile.rollNumber).toBe("21CSE04");
+    expect(raisedTicket.student_uid).toBe("student-uid-21");
+    expect(raisedTicket.student_email).toBe("aarav@college.edu");
   });
 });

@@ -7,6 +7,7 @@ import { getSlaStatus } from "../utils/sla.js";
 import { detectEmergencyType } from "../utils/emergencyHelplines.js";
 import { EmergencyAlertPopup } from "./EmergencyModal.jsx";
 import TicketAttachmentImage from "./TicketAttachmentImage.jsx";
+import { buildSmsHref, formatOfflineSmsBody } from "../utils/smsOffline.js";
 import { executeRecaptcha } from "../utils/recaptcha.js";
 import {
   SEVERITY_STYLES,
@@ -146,15 +147,34 @@ export default function StudentPortal({
 
       const saved = await onAddTicket(newTicket);
       const finalCategory = saved?.category || newTicket.category;
+      const finalDept = DEPARTMENTS[finalCategory] || matchedDept;
+      const isOffline =
+        typeof navigator !== "undefined" && !navigator.onLine;
+      const smsBody = formatOfflineSmsBody({
+        category: finalCategory,
+        severity: saved?.severity || newTicket.severity,
+        studentName: dbProfile?.name || newTicket.studentName,
+        rollNumber: dbProfile?.rollNumber || "",
+        phoneNumber: dbProfile?.phoneNumber || "",
+        queryText: trimmedQuery,
+      });
+      const smsHref = finalDept?.pocPhone
+        ? buildSmsHref(finalDept.pocPhone, smsBody)
+        : "";
+
       setRoutedResult({
         ticketId: saved?.id || newTicket.id,
         severity: saved?.severity || newTicket.severity,
         summary: saved?.summary || newTicket.summary,
         source: saved?.source || newTicket.source,
-        department: DEPARTMENTS[finalCategory] || matchedDept,
+        department: finalDept,
         rawCategory: finalCategory,
         studentName: newTicket.studentName,
         studentEmail: newTicket.studentEmail,
+        studentPhone: dbProfile?.phoneNumber || "",
+        isOffline,
+        smsBody,
+        smsHref,
         emergencyType: saved?.emergencyType ?? classification?.emergencyType ?? liveEmergencyType,
       });
       setQueryText("");
@@ -407,6 +427,46 @@ export default function StudentPortal({
                 </span>{" "}
                 {routedResult.studentName} ({routedResult.studentEmail})
               </p>
+
+              {routedResult.isOffline && routedResult.smsHref && (
+                <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50/90 p-3.5 text-xs text-amber-950 shadow-2xs">
+                  <p className="font-bold text-amber-900">
+                    Offline Mode: Send via Cellular SMS (No Internet Needed)
+                  </p>
+                  <p className="mt-1 text-amber-800">
+                    Your query was classified offline for{" "}
+                    <span className="font-semibold">
+                      {routedResult.department?.name}
+                    </span>
+                    . Tap below to send it via SMS from{" "}
+                    <span className="font-semibold">
+                      {routedResult.studentPhone || "your registered number"}
+                    </span>{" "}
+                    to{" "}
+                    <span className="font-semibold">
+                      {routedResult.department?.pocPhone}
+                    </span>
+                    .
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <a
+                      href={routedResult.smsHref}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-amber-700"
+                    >
+                      Send SMS to {routedResult.department?.key || "Department"}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigator.clipboard?.writeText(routedResult.smsBody)
+                      }
+                      className="inline-flex items-center rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Copy SMS Text
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200/70 bg-white/90 p-3.5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)]">

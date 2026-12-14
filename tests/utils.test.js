@@ -2,6 +2,12 @@ import { describe, it, expect } from "vitest";
 import { rankByUpvotes, rankByCriticality } from "../src/utils/leaderboard.js";
 import { getSlaStatus } from "../src/utils/sla.js";
 import { findSimilarTickets } from "../src/utils/duplicateCheck.js";
+import {
+  buildSmsHref,
+  formatOfflineSmsBody,
+  normalizePhoneDigits,
+  parseOfflineSms,
+} from "../src/utils/smsOffline.js";
 
 describe("Leaderboard, SLA, and Duplicate Detection", () => {
   const now = Date.now();
@@ -59,5 +65,25 @@ describe("Leaderboard, SLA, and Duplicate Detection", () => {
     const dupes = findSimilarTickets("Wrong subject code in my hall ticket", sampleTickets);
     expect(dupes.length).toBeGreaterThan(0);
     expect(dupes[0].id).toBe("TKT-1");
+  });
+
+  it("formats, builds href, and parses offline SMS payloads cleanly", () => {
+    expect(normalizePhoneDigits("+91 98765-43210")).toBe("9876543210");
+    const body = formatOfflineSmsBody({
+      category: "HOSTEL",
+      severity: "Critical",
+      studentName: "Aarav Mehta",
+      rollNumber: "21CSE04",
+      phoneNumber: "+919876543210",
+      queryText: "Dead mouse found in hostel mess food",
+    });
+    expect(body).toContain("[SP-SMS|HOSTEL|Critical]");
+    const href = buildSmsHref("+911800110002", body);
+    expect(href.startsWith("sms:+911800110002?body=")).toBe(true);
+
+    const parsed = parseOfflineSms(body);
+    expect(parsed.offlineCategory).toBe("HOSTEL");
+    expect(parsed.offlineSeverity).toBe("Critical");
+    expect(parsed.queryText).toBe("Dead mouse found in hostel mess food");
   });
 });

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { DEPARTMENTS } from "../../department.js";
 import TicketAttachmentImage from "./TicketAttachmentImage.jsx";
+import SmsIntakePanel from "./SmsIntakePanel.jsx";
 import { classifyQuery } from "../../classifier.js";
 import { getSlaStatus } from "../utils/sla.js";
 import {
@@ -36,6 +37,7 @@ export default function DepartmentSection({
   const [expandedTimelineId, setExpandedTimelineId] = useState(null);
   const [reevaluatingId, setReevaluatingId] = useState(null);
   const [reevalMessage, setReevalMessage] = useState({});
+  const [subTab, setSubTab] = useState("tickets"); // 'tickets' | 'sms'
 
   if (!department) {
     return null;
@@ -312,35 +314,61 @@ export default function DepartmentSection({
 
       <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 shadow-[0_8px_28px_-10px_rgba(15,23,42,0.08)] ring-1 ring-white">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">
-              {isMasterAdmin
-                ? "All Campus Tickets (Master Admin View)"
-                : "Assigned Tickets"}
-            </h3>
-            <p className="text-xs text-slate-500">
-              Sorted by severity: Critical → High → Medium → Low
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSubTab("tickets")}
+              className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                subTab === "tickets"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-white"
+              }`}
+            >
+              {isMasterAdmin ? "All Campus Tickets" : "Assigned Tickets"} (
+              {deptTickets.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab("sms")}
+              className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                subTab === "sms"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-white"
+              }`}
+            >
+              SMS / Offline Intake
+            </button>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {["All", ...STATUS_OPTIONS].map((status) => (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setStatusFilter(status)}
-                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                  statusFilter === status
-                    ? "bg-indigo-50 text-indigo-700 shadow-2xs ring-1 ring-indigo-200/80"
-                    : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70"
-                }`}
-              >
-                {status}
-              </button>
-            ))}
-          </div>
+          {subTab === "tickets" && (
+            <div className="flex flex-wrap gap-2">
+              {["All", ...STATUS_OPTIONS].map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setStatusFilter(status)}
+                  className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                    statusFilter === status
+                      ? "bg-indigo-50 text-indigo-700 shadow-2xs ring-1 ring-indigo-200/80"
+                      : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70"
+                  }`}
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {sortedTickets.length === 0 ? (
+        {subTab === "sms" ? (
+          <SmsIntakePanel
+            department={department}
+            adminAuth={
+              isDeptDirectlyUnlocked
+                ? { deptKey: department.key, passcode: department.passcode }
+                : { deptKey: "DEAN", passcode: DEPARTMENTS.DEAN.passcode }
+            }
+          />
+        ) : sortedTickets.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-10 text-center text-sm text-slate-500">
             No tickets in this status.
           </div>
