@@ -41,5 +41,14 @@ describe("Smart Rule Engine & Emergency Detection", () => {
 
     expect(detectEmergencyType("Smoke and fire in electrical room")).toBe("FIRE");
     expect(detectEmergencyType("Ragging and harassment threat near gate, call police")).toBe("POLICE");
+    expect(detectEmergencyType("My bone got broken after falling on stairs")).toBe("MEDICAL");
+    expect(keywordClassify("My bone got broken in hostel").severity).toBe("Critical");
+  });
+
+  it("routes diversified IT, EXAM, HOSTEL, and MAINTENANCE keywords accurately", () => {
+    expect(keywordClassify("Outlook 2FA OTP login error on ERP portal").category).toBe("IT");
+    expect(keywordClassify("Need provisional bonafide and marksheet revaluation").category).toBe("EXAM");
+    expect(keywordClassify("Outpass gate pass and bedbug issue in hostel").category).toBe("HOSTEL");
+    expect(keywordClassify("Geyser MCB tripping and washroom drain blocked").category).toBe("MAINTENANCE");
   });
 });

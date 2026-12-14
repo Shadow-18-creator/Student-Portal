@@ -89,7 +89,7 @@ export function detectEmergencyType(text) {
   if (!clean.trim()) return null;
 
   if (
-    /(medical|ambulance|bleeding|blood|unconscious|faint|injury|injured|fracture|chest pain|breathing|poison|zeher|vomit|ulti|diarrhea|tabiyat kharab|hospital|heart attack|burn injury)/.test(
+    /(medical|ambulance|bleeding|blood|khoon|unconscious|behosh|faint|fainted|dizzy|chakkar|seizure|fits|mirgi|injury|injured|fracture|fractured|broken\s*(bone|arm|leg|hand|foot|wrist|ankle|rib|nose|jaw|collarbone|finger|toe|neck|back|spine)|bone\s*(got\s*)?(broken|broke|fractured|cracked)|broke\s*(my|his|her|a)?\s*(bone|arm|leg|hand|foot|wrist|ankle)|dislocat|concussion|head\s*injury|chest\s*pain|heart\s*attack|cardiac|breathing|suffocat|asthma|saans|choking|overdose|poison|zeher|food\s*poisoning|vomit|ulti|diarrhea|dehydrat|high\s*fever|tabiyat\s*kharab|hospital|doctor|first\s*aid|burn\s*injury|electrocut|snake\s*bite|dog\s*bite|suicide|self\s*harm)/.test(
       clean
     )
   ) {
@@ -97,7 +97,7 @@ export function detectEmergencyType(text) {
   }
 
   if (
-    /(fire|aag|smoke|short circuit|spark|gas leak|explosion|burning)/.test(
+    /(fire|aag|flame|flames|smoke|dhua|short\s*circuit|spark|sparking|gas\s*leak|lpg|cylinder\s*leak|explosion|blast|burning|transformer\s*blast|blaze)/.test(
       clean
     )
   ) {
@@ -105,7 +105,7 @@ export function detectEmergencyType(text) {
   }
 
   if (
-    /(police|ragging|harass|assault|marpeet|threat|stalk|abuse|intruder|weapon|fight|violence|theft|robbery)/.test(
+    /(police|ragging|harass|assault|marpeet|beating|threat|stalk|abuse|molest|eve\s*teasing|intruder|trespass|weapon|knife|gun|fight|violence|theft|stole|stolen|chori|robbery|snatch|kidnap|blackmail)/.test(
       clean
     )
   ) {

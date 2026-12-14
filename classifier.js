@@ -3,43 +3,87 @@ import { detectEmergencyType } from "./src/utils/emergencyHelplines.js";
 // Weighted Multi-Signal Rule Engine (Offline Fail-Safe Classifier)
 const CATEGORY_RULES = {
   IT: [
-    { pattern: /(wifi|wi-fi|internet|\blan\b|network|router|bandwidth|ethernet|\bnet\b)/g, weight: 3 },
-    { pattern: /(portal|login|password|account|otp|server|website|app|erp)/g, weight: 2 },
-    { pattern: /(projector|computer|lab pc|printer|smartboard|hdmi|software)/g, weight: 2 },
+    // Network & Connectivity
+    {
+      pattern: /(wifi|wi-fi|internet|\blan\b|network|router|modem|hotspot|bandwidth|ethernet|\bnet\b|disconnected|dns|vpn|proxy|firewall)/g,
+      weight: 3,
+    },
+    // Accounts, Portals & Software
+    {
+      pattern: /(portal|erp|lms|moodle|login|password|account|otp|outlook|email|2fa|mfa|server|website|app|database|software|license|500 error|404)/g,
+      weight: 2,
+    },
+    // Classroom & Lab Hardware
+    {
+      pattern: /(projector|smartboard|computer|desktop|laptop|lab pc|monitor|keyboard|mouse|printer|scanner|hdmi|vga|speaker|mic|cctv|biometric)/g,
+      weight: 2,
+    },
   ],
   EXAM: [
-    { pattern: /(hall ticket|admit card|exam|pariksha|revaluation|marksheet|transcript)/g, weight: 3 },
-    { pattern: /(marks|grade|cgpa|sgpa|result|attendance|syllabus|backlog|supplementary)/g, weight: 2 },
-    { pattern: /(subject code|elective|invigilator|seating|timetable|date sheet)/g, weight: 2 },
+    // Official Exam Documents & Certificates
+    {
+      pattern: /(hall ticket|admit card|exam|pariksha|revaluation|rechecking|marksheet|transcript|degree|provisional|bonafide|migration)/g,
+      weight: 3,
+    },
+    // Marks, Grades & Academic Records
+    {
+      pattern: /(marks|grade|cgpa|sgpa|result|attendance|detained|debarred|syllabus|backlog|arrear|supplementary|reappear|scholarship)/g,
+      weight: 2,
+    },
+    // Scheduling & Subjects
+    {
+      pattern: /(subject code|course code|elective|invigilator|seating|timetable|date sheet|exam center|registration)/g,
+      weight: 2,
+    },
   ],
   HOSTEL: [
-    { pattern: /(mess|food|khana|dinner|lunch|breakfast|nashta|meal|canteen|roti|chappati|sabzi|dal|chawal|rice|thali|kitchen)/g, weight: 3 },
-    { pattern: /(hostel|warden|roommate|curfew|dorm|kamra|laundry|bed|mattress)/g, weight: 2 },
+    // Mess, Kitchen & Food Quality
+    {
+      pattern: /(mess|food|khana|dinner|lunch|breakfast|nashta|snacks|meal|canteen|roti|chappati|chapati|sabzi|dal|chawal|rice|thali|kitchen|cook|catering|utensil)/g,
+      weight: 3,
+    },
+    // Hostel Rooms, Warden & Hygiene
+    {
+      pattern: /(hostel|warden|caretaker|roommate|curfew|outpass|gate pass|dorm|kamra|allotment|laundry|washing machine|bed|mattress|almirah|cupboard|mosquito|bedbug|khatmal|pest)/g,
+      weight: 2,
+    },
   ],
   MAINTENANCE: [
-    { pattern: /(water cooler|paani|pani|plumber|pipe|nal|leak|leaking|washroom|toilet|drain|sewage)/g, weight: 3 },
-    { pattern: /(fan|pankha|ac|air conditioner|light|bulb|tube|switch|socket|door|darwaza|window|lock|lift|elevator)/g, weight: 2 },
-    { pattern: /(spark|electric|bijli|karant|short circuit|wiring|ceiling|chhat|wall|bench|chair)/g, weight: 2 },
+    // Water, Plumbing & Sanitation
+    {
+      pattern: /(water cooler|water purifier|\bro\b|paani|pani|plumber|plumbing|pipe|tap|nal|leak|leaking|seepage|washroom|toilet|bathroom|urinal|flush|drain|sewage|gutter|motor|pump)/g,
+      weight: 3,
+    },
+    // Electrical, Fans, AC & Lighting
+    {
+      pattern: /(fan|pankha|\bac\b|air conditioner|geyser|heater|light|bulb|tube|tubelight|switch|socket|plug|mcb|fuse|generator|ups|inverter|voltage)/g,
+      weight: 2,
+    },
+    // Civil, Carpentry, Lifts & Electrical Hazards
+    {
+      pattern: /(spark|sparking|electric|bijli|karant|short circuit|wiring|door|darwaza|window|khidki|glass|lock|latch|lift|elevator|ceiling|chhat|wall|floor|tile|stair|railing|bench|desk|chair|roof|streetlight)/g,
+      weight: 2,
+    },
   ],
 };
 
 const CRITICAL_PATTERNS = [
   /(dead|mara hua|mari hui|mouse|chuha|rat|lizard|chipkali|cockroach|insect|keeda|keede|worm|maggot|frog|snake)/,
   /(contaminat|poison|zeher|rotten|spoil|stale|mold|fungus|vomit|ulti|diarrhea|sick|tabiyat kharab|food poisoning)/,
-  /(spark|fire|aag|smoke|burn|shock|karant|short circuit|gas leak|flood|burst|collapse)/,
-  /(emergency|urgent|medical|ambulance|blood|bleeding|unconscious|faint|injury)/,
-  /(ragging|harass|assault|marpeet|threat|stalk|abuse|security|intruder|danger)/,
+  /(spark|fire|aag|smoke|burn|shock|karant|short circuit|gas leak|lpg|explosion|blast|flood|burst|collapse)/,
+  /(emergency|urgent|medical|ambulance|blood|bleeding|khoon|unconscious|behosh|faint|injury|injured|fracture|fractured|broken\s*(bone|arm|leg|hand|foot|wrist|ankle)|bone\s*(got\s*)?(broken|broke)|chest\s*pain|heart\s*attack|breathing|suicide)/,
+  /(ragging|harass|assault|marpeet|threat|stalk|abuse|molest|security|intruder|danger|weapon|knife|gun|robbery)/,
   /(tomorrow|today).*(exam|hall ticket|admit card)|(exam|hall ticket|admit card).*(tomorrow|today)/,
 ];
 
 const HIGH_PATTERNS = [
-  /(broken|toota|tuta|not working|stopped working|down|outage|since yesterday|days|no water|paani nahi|pani nahi|no power|bijli nahi|blackout)/,
-  /(leaking|overflow|clogged|choked|undercooked|raw|dirty|ganda|kachra|smell|stink|badbu|unhygienic|locked out|kharab hai|band hai)/,
-  /(wrong.*subject|missing.*code|cannot login|blocked)/,
+  /(broken|toota|tuta|not working|stopped working|down|outage|since yesterday|days|no water|paani nahi|pani nahi|no power|bijli nahi|blackout|no internet|no wifi)/,
+  /(leaking|overflow|clogged|choked|undercooked|raw|dirty|ganda|kachra|smell|stink|badbu|unhygienic|locked out|kharab hai|band hai|bedbug|mosquito)/,
+  /(wrong.*subject|missing.*code|cannot login|blocked|detained|debarred)/,
 ];
 
 const LOW_PATTERNS = [
-  /(request|suggestion|feedback|slow|minor|clean|dust|paint|upgrade|feature)/,
+  /(request|suggestion|feedback|slow|minor|clean|dust|paint|upgrade|feature|polish)/,
 ];
 
 /**
