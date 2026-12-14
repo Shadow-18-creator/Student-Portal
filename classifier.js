@@ -46,7 +46,7 @@ const LOW_PATTERNS = [
  */
 function stripNegatedPhrases(lower) {
   return lower.replace(
-    /\b(no|not|never|without|neither|nor)\s+(an?\s+|any\s+)?[a-z]+(\s+[a-z]+)?/g,
+    /\b(no|not|never|without|neither|nor)\s+(an?\s+|any\s+)?[a-z]+(\s+(?:or|nor|and)\s+(?:an?\s+)?[a-z]+)*/g,
     " "
   );
 }
