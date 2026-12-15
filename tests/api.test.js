@@ -167,6 +167,83 @@ describe("API Endpoint Authorization & Validation", () => {
     expect(insertedRow.severity).toBe("Critical");
   });
 
+  it("rejects non-owner DELETE /api/tickets with 403 and notifies assigned department on owner delete", async () => {
+    authModule.verifyFirebaseToken
+      .mockResolvedValueOnce({
+        uid: "student-1",
+        email: "student1@college.edu",
+      })
+      .mockResolvedValueOnce({
+        uid: "student-1",
+        email: "student1@college.edu",
+      });
+
+    let deletedId = "";
+    authModule.getServiceSupabase.mockReturnValue({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            single: async () => ({
+              data: {
+                id: "TKT-555",
+                student_uid: "other-student",
+                student_name: "Other Student",
+                category: "IT",
+                summary: "Wi-Fi outage",
+                query_text: "Wi-Fi down",
+              },
+              error: null,
+            }),
+          }),
+        }),
+      }),
+    });
+
+    const resForbidden = createMockRes();
+    await ticketsHandler(
+      { method: "DELETE", headers: {}, body: { ticketId: "TKT-555" } },
+      resForbidden
+    );
+    expect(resForbidden.statusCode).toBe(403);
+
+    authModule.getServiceSupabase.mockReturnValue({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            single: async () => ({
+              data: {
+                id: "TKT-555",
+                student_uid: "student-1",
+                student_name: "Devansh Sharma",
+                category: "IT",
+                summary: "Wi-Fi outage",
+                query_text: "Wi-Fi down",
+              },
+              error: null,
+            }),
+          }),
+        }),
+        delete: () => ({
+          eq: async (_col, val) => {
+            deletedId = val;
+            return { error: null };
+          },
+        }),
+      }),
+    });
+
+    const resOk = createMockRes();
+    await ticketsHandler(
+      { method: "DELETE", headers: {}, body: { ticketId: "TKT-555" } },
+      resOk
+    );
+    expect(resOk.statusCode).toBe(200);
+    expect(resOk.body.ok).toBe(true);
+    expect(deletedId).toBe("TKT-555");
+    expect(resOk.body.notifiedDept).toBe("IT");
+    expect(resOk.body.deptEmail).toBe("it.helpdesk@college.edu");
+  });
+
   it("rejects unauthenticated POST /api/alert with 401", async () => {
     const req = { method: "POST", headers: {}, body: {} };
     const res = createMockRes();

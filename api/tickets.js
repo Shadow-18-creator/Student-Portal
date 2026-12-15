@@ -250,5 +250,81 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Unsupported action" });
   }
 
+  // Delete Ticket (owner-only) & notify assigned department
+  if (req.method === "DELETE") {
+    const ticketId = String(
+      req.body?.ticketId || req.query?.ticketId || ""
+    ).trim();
+    if (!ticketId) {
+      return res.status(400).json({ error: "Missing ticketId" });
+    }
+
+    const { data: existing, error: fetchErr } = await supabase
+      .from("tickets")
+      .select("*")
+      .eq("id", ticketId)
+      .single();
+    if (fetchErr || !existing) {
+      return res.status(404).json({ error: "Ticket not found" });
+    }
+
+    if (existing.student_uid !== verified.uid) {
+      return res
+        .status(403)
+        .json({ error: "Only the student who raised this query can delete it" });
+    }
+
+    const { error: delErr } = await supabase
+      .from("tickets")
+      .delete()
+      .eq("id", ticketId);
+    if (delErr) return res.status(500).json({ error: delErr.message });
+
+    const dept = DEPARTMENTS[existing.category] || null;
+    const deptName = dept?.name || existing.category || "Assigned Department";
+    const deptEmail = dept?.email || "";
+    const resendKey = process.env.RESEND_API_KEY;
+    let notifyMode = "logged";
+
+    if (resendKey && deptEmail) {
+      try {
+        await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${resendKey}`,
+          },
+          body: JSON.stringify({
+            from: "Student Portal <alerts@resend.dev>",
+            to: [deptEmail],
+            subject: `[Query Withdrawn] ${ticketId}: ${existing.summary}`,
+            text: `Student Withdrawal Notice\n\nA student has deleted/withdrawn their past query from the board.\n\nTicket ID: ${ticketId}\nAssigned Department: ${deptName}\nStudent: ${existing.student_name || verified.email || "Student"}\nSummary: ${existing.summary}\nOriginal Query: ${existing.query_text}\n`,
+          }),
+        });
+        notifyMode = "email";
+      } catch {
+        // Deletion already succeeded; keep logged fallback
+      }
+    }
+
+    console.log("[DEPARTMENT WITHDRAWAL NOTICE]", {
+      ticketId,
+      department: existing.category,
+      deptName,
+      deptEmail,
+      studentUid: verified.uid,
+      summary: existing.summary,
+    });
+
+    return res.status(200).json({
+      ok: true,
+      id: ticketId,
+      notifiedDept: existing.category,
+      deptName,
+      deptEmail,
+      mode: notifyMode,
+    });
+  }
+
   return res.status(405).json({ error: "Method not allowed" });
 }

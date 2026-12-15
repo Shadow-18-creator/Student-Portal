@@ -25,6 +25,7 @@ export default function StudentPortal({
   myTicketIds = [],
   onAddTicket,
   onUpvoteTicket,
+  onDeleteTicket,
   onRateTicket,
   onOpenEmergency,
 }) {
@@ -39,6 +40,9 @@ export default function StudentPortal({
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedTimelineId, setExpandedTimelineId] = useState(null);
   const [visibleCount, setVisibleCount] = useState(8);
+  const [confirmDeleteId, setConfirmDeleteId] = useState("");
+  const [deletingId, setDeletingId] = useState("");
+  const [deleteNotice, setDeleteNotice] = useState("");
 
   useEffect(() => {
     setVisibleCount(8);
@@ -593,6 +597,12 @@ export default function StudentPortal({
           ))}
         </div>
 
+        {deleteNotice && (
+          <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+            {deleteNotice}
+          </div>
+        )}
+
         {filteredTickets.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-10 text-center text-sm text-slate-500">
             No tickets match your search or filter.
@@ -742,6 +752,63 @@ export default function StudentPortal({
                       >
                         {isTimelineOpen ? "Hide timeline" : "Timeline"}
                       </button>
+                      {ticket.studentUid &&
+                        authUser?.uid === ticket.studentUid &&
+                        onDeleteTicket && (
+                          confirmDeleteId === ticket.id ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={deletingId === ticket.id}
+                                onClick={async () => {
+                                  setDeletingId(ticket.id);
+                                  try {
+                                    const res = await onDeleteTicket(ticket.id);
+                                    const deptLabel =
+                                      res?.deptName ||
+                                      dept?.name ||
+                                      ticket.category;
+                                    const deptEmail =
+                                      res?.deptEmail || dept?.email || "";
+                                    setDeleteNotice(
+                                      `Query ${ticket.id} deleted. Message sent to ${deptLabel}${
+                                        deptEmail ? ` (${deptEmail})` : ""
+                                      }.`
+                                    );
+                                  } catch {
+                                    setDeleteNotice(
+                                      `Unable to delete ${ticket.id}. Please try again.`
+                                    );
+                                  } finally {
+                                    setDeletingId("");
+                                    setConfirmDeleteId("");
+                                  }
+                                }}
+                                className="cursor-pointer rounded bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                              >
+                                {deletingId === ticket.id
+                                  ? "Deleting..."
+                                  : "Confirm Delete"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId("")}
+                                className="cursor-pointer text-[11px] font-medium text-slate-500 hover:underline"
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              data-testid={`delete-ticket-${ticket.id}`}
+                              onClick={() => setConfirmDeleteId(ticket.id)}
+                              className="cursor-pointer text-[11px] font-semibold text-rose-600 hover:underline"
+                            >
+                              Delete
+                            </button>
+                          )
+                        )}
                     </div>
                     <button
                       type="button"

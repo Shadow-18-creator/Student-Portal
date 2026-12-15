@@ -663,3 +663,28 @@ export async function toggleTicketVoteInDb(ticketId, uid, alreadyVoted) {
   writeLocal(LOCAL_TICKETS_KEY, next);
   window.dispatchEvent(new Event("local-tickets-change"));
 }
+
+export async function deleteTicketInDb(ticketId) {
+  if (isSupabaseConfigured) {
+    if (isFirebaseConfigured && auth?.currentUser) {
+      const res = await apiRequest("/api/tickets", "DELETE", { ticketId });
+      window.dispatchEvent(new Event("supabase-refresh-tickets"));
+      return res;
+    }
+    throw new Error("Sign in required to delete a ticket");
+  }
+  if (isFirebaseConfigured) {
+    const fs = await loadFirestore();
+    if (fs) {
+      await fs.deleteDoc?.(fs.doc(fs.db, "tickets", ticketId));
+      return { ok: true, id: ticketId };
+    }
+  }
+  const current = readLocal(LOCAL_TICKETS_KEY, INITIAL_TICKETS);
+  writeLocal(
+    LOCAL_TICKETS_KEY,
+    current.filter((t) => t.id !== ticketId)
+  );
+  window.dispatchEvent(new Event("local-tickets-change"));
+  return { ok: true, id: ticketId };
+}

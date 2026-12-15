@@ -3,6 +3,7 @@ import { DEPARTMENTS } from "../department.js";
 import {
   completeEmailLinkSignIn,
   createTicketInDb,
+  deleteTicketInDb,
   fetchDepartmentPhones,
   getFirebaseAuthHeaders,
   runSlaEscalation,
@@ -338,6 +339,38 @@ export default function App() {
       await updateTicketInDb(ticketId, { ...updates, timeline: events }, adminAuth);
     } catch {
       setTickets(prevTickets);
+    }
+  }
+
+  async function handleDeleteTicket(ticketId) {
+    const existing = tickets.find((t) => t.id === ticketId);
+    if (!existing) return null;
+
+    const prevTickets = tickets;
+    setTickets((curr) => curr.filter((t) => t.id !== ticketId));
+
+    try {
+      const res = await deleteTicketInDb(ticketId);
+      const deptName =
+        res?.deptName || DEPARTMENTS[existing.category]?.name || existing.category;
+      const deptEmail =
+        res?.deptEmail || DEPARTMENTS[existing.category]?.email || "";
+      setNotifications((prev) => [
+        {
+          id: `del-${ticketId}-${Date.now()}`,
+          ticketId,
+          message: `Query ${ticketId} withdrawn — message sent to ${deptName}${
+            deptEmail ? ` (${deptEmail})` : ""
+          }`,
+          at: new Date().toISOString(),
+          read: false,
+        },
+        ...prev.slice(0, 19),
+      ]);
+      return res;
+    } catch (err) {
+      setTickets(prevTickets);
+      throw err;
     }
   }
 
@@ -786,6 +819,7 @@ export default function App() {
                   myTicketIds={myTicketIds}
                   onAddTicket={handleAddTicket}
                   onUpvoteTicket={handleUpvoteTicket}
+                  onDeleteTicket={handleDeleteTicket}
                   onRateTicket={(id, rating) => handleUpdateTicket(id, { rating })}
                 />
               ) : activeTab === "LEADERBOARD" ? (
