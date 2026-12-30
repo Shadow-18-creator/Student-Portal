@@ -9,6 +9,7 @@
 | `firebase` | Firebase Authentication (Email/Password, Email Link), App Check (`ReCaptchaEnterpriseProvider`), and optional Firestore fallback |
 | `@supabase/supabase-js` | Supabase Postgres client, Realtime subscriptions, RPC calls, and Storage uploads |
 | `jose` | Server-side Firebase ID Token (JWT) verification against Google's JWKS in Vercel Functions |
+| `@capacitor/core`, `@capacitor/android` | Native Android WebView wrapper (`com.college.studentportal`) serving bundled `dist/` assets offline |
 
 ### Development & Build Dependencies
 | Package | Purpose |
@@ -16,7 +17,8 @@
 | `vite`, `@vitejs/plugin-react` | Fast bundler and React Fast Refresh |
 | `tailwindcss`, `@tailwindcss/vite` | Utility-first styling |
 | `vite-plugin-pwa` | Generates Service Worker (`src/sw.js` via `injectManifest`) and Web App Manifest |
-| `vitest` | Automated unit & API test runner (`npm test`) |
+| `@capacitor/cli` | Syncs web build into `android/` (`npm run cap:sync`) and opens Android Studio |
+| `vitest` | Automated unit & API test runner (`npm test`, 35 tests) |
 
 ---
 
@@ -44,11 +46,12 @@
 
 | Endpoint | Methods | Auth | Purpose |
 |---|---|---|---|
-| `/api/profile` | `GET`, `POST` | Firebase Bearer JWT (`jose`) | Fetch or upsert the authenticated user's own `profiles` row (`uid` forced from token). |
-| `/api/tickets` | `GET`, `POST`, `PATCH` | Firebase Bearer JWT (`jose`) | Read authenticated tickets (`votedBy` scoped to caller), create tickets (server-generated `TKT-<UUID>` + server-side AI classification), toggle single-user upvotes, owner-only resolution rating, and passcode-verified `admin_update`. |
-| `/api/attachments` | `POST` | Firebase Bearer JWT (`jose`) | Generate 300-second signed URLs for private `ticket-attachments` paths (with path-traversal validation). |
-| `/api/sms-intake` | `GET`, `POST` | `SMS_WEBHOOK_SECRET` (webhook) or Firebase JWT + Dept Passcode (admin) | Ingest Twilio/SMS Forwarder webhooks, manage department SMS inbox, verify sender phone against `profiles`, run AI triage, and promote to standard tickets without exposing PII publicly. |
-| `/api/alert` | `POST` | Firebase Bearer JWT (`jose`) + Rate Limit | Logs or emails (via `RESEND_API_KEY`) `Critical` and emergency alerts to an allowlist of official department emails (5 req/min/user). |
+| `/api/profile` | `GET`, `POST`, `OPTIONS` | Firebase Bearer JWT (`jose`) | Fetch or upsert the authenticated user's own `profiles` row (`uid` forced from token). |
+| `/api/tickets` | `GET`, `POST`, `PATCH`, `DELETE`, `OPTIONS` | Firebase Bearer JWT (`jose`) | Read authenticated tickets (`votedBy` scoped to caller), create tickets (server-generated `TKT-<UUID>` + server-side AI classification), delete owner's past queries with department notice, toggle upvotes, rate, and passcode-verified `admin_update`. |
+| `/api/announcements` | `GET`, `POST`, `DELETE`, `OPTIONS` | Public `GET` / Dean Passcode `POST`/`DELETE` | Read campus announcements or publish/remove Dean announcements. |
+| `/api/attachments` | `POST`, `OPTIONS` | Firebase Bearer JWT (`jose`) | Generate 300-second signed URLs for private `ticket-attachments` paths (with path-traversal validation). |
+| `/api/sms-intake` | `GET`, `POST`, `OPTIONS` | `SMS_WEBHOOK_SECRET` (webhook) or Firebase JWT + Dept Passcode (admin) | Ingest Twilio/SMS Forwarder webhooks, manage department SMS inbox, verify sender phone against `profiles`, run AI triage, and promote to standard tickets without exposing PII publicly. |
+| `/api/alert` | `POST`, `OPTIONS` | Firebase Bearer JWT (`jose`) + Rate Limit | Logs or emails (via `RESEND_API_KEY`) `Critical` and emergency alerts to an allowlist of official department emails (5 req/min/user). |
 | `/api/escalate-sla` | `GET`/`POST` | `CRON_SECRET` (`Bearer` / `x-cron-secret`) | Invokes `escalate_overdue_tickets()` in Supabase daily using `SUPABASE_SERVICE_ROLE_KEY`. |
 
 ---

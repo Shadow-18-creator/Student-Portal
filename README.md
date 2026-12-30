@@ -1,6 +1,6 @@
 # Student Portal — AI Query Raising & Department Segregation
 
-A zero-friction campus grievance, emergency triage, and department resolution platform built with **React**, **Tailwind CSS**, **Firebase Auth & App Check**, **Supabase Postgres & Storage**, and **Vercel Serverless Functions**.
+A zero-friction campus grievance, emergency triage, and department resolution platform built with **React**, **Tailwind CSS**, **Capacitor (Android)**, **Firebase Auth & App Check**, **Supabase Postgres & Storage**, and **Vercel Serverless Functions**.
 
 - **Live App:** https://student-query-portal-three.vercel.app
 - **Repository:** https://github.com/Shadow-18-creator/Student-Portal
@@ -31,6 +31,8 @@ In a college campus, students shouldn't have to figure out which office handles 
 - **Firebase Auth & App Check:** Email/Password and Passwordless Email Link login protected with **Google reCAPTCHA Enterprise**.
 - **Confidential Public Feed + Admin Lookup:** Public ticket cards and search keep students anonymous (`Campus Student (Anonymous)`) to prevent peer retaliation, while unlocked Department/Dean dashboards reveal the verified student's name, branch/year/roll, email, and `📞` phone number (with full admin search).
 - **My Profile (`👤 Profile`):** Locked verified campus details, editable private phone number, and **Current Ongoing** vs **Past Resolved** tickets.
+- **Query Withdrawal (`DELETE /api/tickets`):** Students can delete their own past queries from the board while automatically notifying the assigned department.
+- **Dean Announcements (`AnnouncementPanel.jsx`):** Right-hand campus announcements channel where the Dean can publish updates and students can read them.
 
 ### 2. Emergency Helplines (Online & Offline)
 - **Live Pop-Up While Typing:** Detects `MEDICAL`, `FIRE`, and `POLICE` emergencies (in English and Hinglish, e.g. *"bone got broken"*, *"haddi toot gayi"*, *"marpeet"*, *"short circuit"*) and displays one-tap `tel:` cards.
@@ -40,7 +42,9 @@ In a college campus, students shouldn't have to figure out which office handles 
 - **PWA Offline Queue (`src/sw.js`):** When campus Wi-Fi/mobile data drops, queries classify locally via `Smart Rule Engine`, save to `localStorage` + IndexedDB (`student-portal-offline-db`), and auto-sync once connectivity and auth restore.
 - **Cellular SMS Fallback (`api/sms-intake.js`, `SmsIntakePanel.jsx`):** Offline submissions offer a one-tap `sms:` link pre-addressed to the department's intake number. Admins can receive SMS via webhook (Twilio / Android SMS Forwarder) or paste them into **Admin Query Raiser**, which verifies the sender's phone against `public.profiles`, runs online AI triage, and posts a standard ticket without exposing PII publicly.
 
-### 4. Performance, Light/Dark Mode & Security
+### 4. Android App (Capacitor), Performance, Light/Dark Mode & Security
+- **Android App (`android/`, `capacitor.config.json`):** Bundled with Capacitor (`com.college.studentportal`) so students can open the app 100% offline, route `/api/*` calls via `src/utils/apiBase.js` to Vercel production with CORS/`OPTIONS` support, and launch native `tel:`/`sms:` intents via Android 11+ `<queries>` in `AndroidManifest.xml`.
+- **Responsive Multi-Device UI:** Adapts cleanly across mobile phones (`viewport-fit=cover` + safe-area insets), tablets (`md:` grids), laptops, and desktop monitors (`max-w-[1440px]`).
 - **Mobile-First Speed:** Optimistic UI for upvotes and status updates, 8-item ticket pagination, `content-visibility: auto` on cards, lazy-loaded modals, deferred reCAPTCHA/App Check, and no GPU-heavy `backdrop-blur` or fixed gradients.
 - **Light & Dark Mode (`🌙 / ☀️`):** Persisted in `localStorage` (`student_portal_theme`).
 - **Hardened Backend:** Firebase JWT verification (`jose`), `SUPABASE_SERVICE_ROLE_KEY` server isolation, private `ticket-attachments` bucket with 300s signed URLs (`/api/attachments`), `CRON_SECRET`-protected SLA escalation, and rate-limited `/api/alert`.
@@ -49,7 +53,7 @@ In a college campus, students shouldn't have to figure out which office handles 
 
 ## Future Possibilities
 
-- **Native Android App:** On the web, a browser cannot open an uncached site without an initial internet connection, and browsers cannot send SMS silently in the background. Moving the student client to a lightweight **native Android app** will allow students to open the portal 100% offline anytime, dispatch cellular SMS routing natively without browser prompts, and sync seamlessly with the existing Supabase + AI backend once back online.
+- **Play Store Release & Background SMS Dispatch:** Sign the Android build with a production release keystore for Google Play distribution and add native SMS-permission handling for silent background dispatch where permitted.
 - **Role-Based Department Admin Accounts:** Replace the current department passcodes with a Supabase `admin_roles` table mapped directly to verified faculty/proctor/warden email accounts.
 
 ---
@@ -60,7 +64,8 @@ In a college campus, students shouldn't have to figure out which office handles 
 ├── api/
 │   ├── _auth.js                # Firebase JWT verification (jose) & service-role Supabase client
 │   ├── profile.js              # Authenticated GET/POST user profile endpoint
-│   ├── tickets.js              # Authenticated ticket read/create (server UUID + AI), upvote, rate & admin update
+│   ├── tickets.js              # Authenticated ticket read/create/delete, upvote, rate & admin update
+│   ├── announcements.js        # Campus announcements feed (public GET, Dean-authenticated POST/DELETE)
 │   ├── attachments.js          # Authenticated signed URL generator for private ticket attachments
 │   ├── sms-intake.js           # Twilio/SMS Forwarder webhook, Admin SMS inbox & phone-verified AI promotion
 │   ├── alert.js                # Authenticated, rate-limited & allowlisted critical alert endpoint
@@ -72,18 +77,20 @@ In a college campus, students shouldn't have to figure out which office handles 
 │   ├── lockdown_rls.sql        # Revokes anon writes, restricts tickets SELECT, exposes public_tickets view
 │   └── sms_intake.sql          # sms_offline_inbox table (RLS locked down to service_role)
 ├── src/
-│   ├── components/             # StudentPortal, DepartmentSection, SmsIntakePanel, LeaderboardSection,
-│   │                           # AnalyticsSection, EmergencyModal, EmergencyAlertPopup,
+│   ├── components/             # StudentPortal, DepartmentSection, SmsIntakePanel, AnnouncementPanel,
+│   │                           # LeaderboardSection, AnalyticsSection, EmergencyModal, EmergencyAlertPopup,
 │   │                           # UserProfileModal, TicketAttachmentImage, AuthGate, ProfileSetup
-│   ├── utils/                  # sla, duplicateCheck, leaderboard, emergencyHelplines, smsOffline,
+│   ├── utils/                  # apiBase, sla, duplicateCheck, leaderboard, emergencyHelplines, smsOffline,
 │   │                           # offlineIdb, localCrypto, recaptcha, ticketStyles
 │   ├── App.jsx                 # Main navigation, auth/profile gates, theme toggle, optimistic UI & lazy routes
 │   ├── firebase.js             # Firebase Auth/App Check & offline-queued API client
 │   ├── supabase.js             # Supabase Realtime listener, Storage upload & RPC client
 │   └── sw.js                   # Custom Workbox Service Worker + Background Sync
+├── android/                    # Capacitor Android Studio project & Gradle build
+├── capacitor.config.json       # Capacitor config (com.college.studentportal, webDir: dist)
 ├── classifier.js               # 5-stage AI + weighted offline Smart Rule Engine
 ├── department.js               # Department configs, POCs, passcodes, SLA hours & seed tickets
-├── vercel.json                 # Cron schedule, no-cache SW/HTML headers & SPA rewrites
+├── vercel.json                 # Cron schedule, CORS/no-cache headers & SPA rewrites
 └── vite.config.js              # Vite + React + Tailwind + VitePWA + chunk splitting
 ```
 
@@ -111,7 +118,16 @@ In a college campus, students shouldn't have to figure out which office handles 
    npm run dev
    ```
    *(For full `/api/*` serverless testing locally, run `npx vercel dev`.)*
-5. **Run automated tests:**
+5. **Run automated tests (35 tests across `tests/`):**
    ```bash
    npm test
+   ```
+6. **Build & sync the Android app (requires Android Studio / JDK 17+):**
+   ```bash
+   npm run cap:sync
+   npm run cap:open
+   ```
+   Or build the debug `.apk` directly inside `android/`:
+   ```bash
+   .\gradlew.bat assembleDebug
    ```
