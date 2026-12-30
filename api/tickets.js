@@ -1,7 +1,11 @@
 import crypto from "node:crypto";
 import { DEPARTMENTS } from "../department.js";
 import { classifyQuery } from "../classifier.js";
-import { getServiceSupabase, verifyFirebaseToken } from "./_auth.js";
+import {
+  getServiceSupabase,
+  verifyDeptPasscode,
+  verifyFirebaseToken,
+} from "./_auth.js";
 
 const VALID_CATEGORIES = new Set(Object.keys(DEPARTMENTS));
 const VALID_SEVERITIES = new Set(["Low", "Medium", "High", "Critical"]);
@@ -220,13 +224,11 @@ export default async function handler(req, res) {
     if (action === "admin_update") {
       const deptKey = adminAuth?.deptKey;
       const passcode = adminAuth?.passcode;
-      const isDeanValid =
-        deptKey === "DEAN" && passcode === DEPARTMENTS.DEAN?.passcode;
-      const isDeptValid =
-        deptKey === existing.category &&
-        passcode === DEPARTMENTS[deptKey]?.passcode;
+      const isAuthorized =
+        (deptKey === "DEAN" || deptKey === existing.category) &&
+        verifyDeptPasscode(deptKey, passcode, DEPARTMENTS);
 
-      if (!isDeanValid && !isDeptValid) {
+      if (!isAuthorized) {
         return res
           .status(403)
           .json({ error: "Invalid department passcode authorization" });

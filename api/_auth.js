@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createClient } from "@supabase/supabase-js";
 
@@ -43,4 +44,23 @@ export function getServiceSupabase() {
   return createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+export function safeEqualSecret(a, b) {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(String(a));
+  const bufB = Buffer.from(String(b));
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+export function verifyDeptPasscode(deptKey, passcode, departments) {
+  if (!deptKey || !passcode || !departments) return false;
+  if (
+    deptKey === "DEAN" &&
+    safeEqualSecret(passcode, departments.DEAN?.passcode)
+  ) {
+    return true;
+  }
+  return safeEqualSecret(passcode, departments[deptKey]?.passcode);
 }

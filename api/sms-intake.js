@@ -1,7 +1,11 @@
 import crypto from "node:crypto";
 import { DEPARTMENTS } from "../department.js";
 import { classifyQuery, keywordClassify } from "../classifier.js";
-import { getServiceSupabase, verifyFirebaseToken } from "./_auth.js";
+import {
+  getServiceSupabase,
+  verifyDeptPasscode,
+  verifyFirebaseToken,
+} from "./_auth.js";
 import {
   normalizePhoneDigits,
   parseOfflineSms,
@@ -18,13 +22,7 @@ function secretsMatch(a, b) {
 }
 
 function isValidDeptAuth(deptKey, passcode) {
-  if (!deptKey || !passcode) return false;
-  if (deptKey === "DEAN" && passcode === DEPARTMENTS.DEAN?.passcode) {
-    return true;
-  }
-  return Boolean(
-    DEPARTMENTS[deptKey]?.passcode && passcode === DEPARTMENTS[deptKey].passcode
-  );
+  return verifyDeptPasscode(deptKey, passcode, DEPARTMENTS);
 }
 
 function resolveDeptByPhone(recipientPhone) {

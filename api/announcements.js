@@ -1,14 +1,17 @@
 import crypto from "node:crypto";
 import { DEPARTMENTS } from "../department.js";
-import { getServiceSupabase, verifyFirebaseToken } from "./_auth.js";
+import {
+  getServiceSupabase,
+  verifyDeptPasscode,
+  verifyFirebaseToken,
+} from "./_auth.js";
 
 const VALID_PRIORITIES = new Set(["General", "Urgent"]);
 
 function isDeanAuthorized(adminAuth) {
   return (
     adminAuth?.deptKey === "DEAN" &&
-    Boolean(DEPARTMENTS.DEAN?.passcode) &&
-    adminAuth?.passcode === DEPARTMENTS.DEAN.passcode
+    verifyDeptPasscode("DEAN", adminAuth?.passcode, DEPARTMENTS)
   );
 }
 
