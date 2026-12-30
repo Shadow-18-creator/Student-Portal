@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://student-query-portal-three.vercel.app/sitemap.xml
