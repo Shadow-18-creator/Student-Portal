@@ -227,8 +227,8 @@ export default function StudentPortal({
 
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="lg:col-span-6">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
+        <section className="md:col-span-6">
           <div className="h-full rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-[0_10px_28px_-12px_rgba(15,23,42,0.09)] ring-1 ring-white sm:p-6">
             <div className="mb-4">
               <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-100">
@@ -245,7 +245,7 @@ export default function StudentPortal({
             </div>
 
             {userProfile && (
-              <div className="mb-4 rounded-xl border border-slate-200/70 bg-slate-50/80 px-3.5 py-2.5 text-xs text-slate-600">
+              <div className="mb-4 break-words rounded-xl border border-slate-200/70 bg-slate-50/80 px-3.5 py-2.5 text-xs text-slate-600">
                 <span className="font-semibold text-slate-800">
                   Signed in as:
                 </span>{" "}
@@ -392,7 +392,7 @@ export default function StudentPortal({
           </div>
         </section>
 
-        <section className="lg:col-span-6">
+        <section className="md:col-span-6">
           {routedResult ? (
             <div
               role="status"

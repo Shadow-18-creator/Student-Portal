@@ -285,7 +285,7 @@ export default function DepartmentSection({
           </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-3 gap-3">
+        <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
           <div className="rounded-xl border border-rose-200/60 bg-rose-50/70 p-3.5 shadow-2xs">
             <p className="text-xs font-medium text-rose-700">Open</p>
             <p className="mt-0.5 text-xl font-bold text-rose-900">{openCount}</p>

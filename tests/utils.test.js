@@ -9,6 +9,11 @@ import {
   normalizePhoneDigits,
   parseOfflineSms,
 } from "../src/utils/smsOffline.js";
+import { apiUrl } from "../src/utils/apiBase.js";
+import {
+  detectEmergencyType,
+  EMERGENCY_GROUPS,
+} from "../src/utils/emergencyHelplines.js";
 
 describe("Leaderboard, SLA, and Duplicate Detection", () => {
   const now = Date.now();
@@ -106,5 +111,55 @@ describe("Leaderboard, SLA, and Duplicate Detection", () => {
       expect(dept.passcode).toBeTruthy();
       expect(dept.slaHours).toBeGreaterThan(0);
     }
+  });
+
+  it("resolves apiUrl for web vs native Capacitor Android shell", () => {
+    expect(apiUrl("/api/tickets")).toBe("/api/tickets");
+    expect(apiUrl("https://example.com/test")).toBe("https://example.com/test");
+
+    const prevWindow = globalThis.window;
+    globalThis.window = {
+      Capacitor: { isNativePlatform: () => true },
+    };
+    try {
+      expect(apiUrl("/api/tickets")).toBe(
+        "https://student-query-portal-three.vercel.app/api/tickets"
+      );
+      expect(apiUrl("https://example.com/test")).toBe(
+        "https://example.com/test"
+      );
+    } finally {
+      if (prevWindow === undefined) {
+        delete globalThis.window;
+      } else {
+        globalThis.window = prevWindow;
+      }
+    }
+  });
+
+  it("detects MEDICAL, FIRE, and POLICE emergencies with negation handling", () => {
+    expect(detectEmergencyType("Student bone got broken near hostel")).toBe(
+      "MEDICAL"
+    );
+    expect(detectEmergencyType("Friend haddi toot gayi")).toBe("MEDICAL");
+    expect(detectEmergencyType("Electrical short circuit and smoke")).toBe(
+      "FIRE"
+    );
+    expect(detectEmergencyType("Senior ragging and assault in block B")).toBe(
+      "POLICE"
+    );
+    expect(detectEmergencyType("There is no fire or smoke here")).toBeNull();
+    expect(EMERGENCY_GROUPS.MEDICAL.local[0].number).toBe("+91-9259053184");
+    expect(EMERGENCY_GROUPS.FIRE.tollFree[0].number).toBe("101");
+  });
+
+  it("handles empty or malformed offline SMS inputs safely", () => {
+    expect(buildSmsHref("", "hello")).toBe("");
+    expect(normalizePhoneDigits("")).toBe("");
+    expect(parseOfflineSms("Plain complaint without header")).toEqual({
+      offlineCategory: "",
+      offlineSeverity: "Medium",
+      queryText: "Plain complaint without header",
+    });
   });
 });

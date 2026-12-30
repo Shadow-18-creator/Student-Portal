@@ -426,13 +426,13 @@ export default function App() {
     return (
       <div className="relative min-h-screen text-slate-800">
         {backgroundLayer}
-        <div className="relative z-10">
+        <div className="relative z-10 pt-14 sm:pt-0">
           <AuthGate />
         </div>
       <button
         type="button"
         onClick={() => setShowEmergencyModal(true)}
-        className="fixed top-4 right-4 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-300 bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-rose-700"
+        className="fixed top-3 right-3 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-300 bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-rose-700 sm:top-4 sm:right-4"
       >
         <span>🚨</span>
         <span>Emergency Helplines</span>
@@ -461,7 +461,7 @@ export default function App() {
     return (
       <div className="relative min-h-screen text-slate-800">
         {backgroundLayer}
-        <div className="relative z-10">
+        <div className="relative z-10 pt-14 sm:pt-0">
           <ProfileSetup
             authUser={authUser}
             onProfileSaved={(profile) => setUserProfile(profile)}
@@ -470,7 +470,7 @@ export default function App() {
       <button
         type="button"
         onClick={() => setShowEmergencyModal(true)}
-        className="fixed top-4 right-4 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-300 bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-rose-700"
+        className="fixed top-3 right-3 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-300 bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-rose-700 sm:top-4 sm:right-4"
       >
         <span>🚨</span>
         <span>Emergency Helplines</span>
@@ -501,7 +501,7 @@ export default function App() {
 
       <div className="relative z-10 min-h-screen">
         <header className="sticky top-0 z-20 border-b border-slate-200 bg-white shadow-xs">
-          <div className="mx-auto max-w-7xl px-3.5 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-[1440px] px-3.5 sm:px-6 lg:px-8">
             {/* Top Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 py-3 sm:gap-3 sm:py-3.5">
               <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
@@ -583,7 +583,7 @@ export default function App() {
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-1.5 py-0.5 font-semibold text-slate-800 transition hover:bg-indigo-50 hover:text-indigo-700"
                   >
                     <span>👤</span>
-                    <span>{userProfile.name}</span>
+                    <span className="max-w-[110px] truncate sm:max-w-[180px]">{userProfile.name}</span>
                     <span className="hidden font-normal text-slate-400 sm:inline">
                       · {userProfile.rollNumber}
                     </span>
@@ -620,7 +620,7 @@ export default function App() {
                   </button>
 
                   {showNotifs && (
-                    <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl sm:w-80">
+                    <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl">
                       <div className="mb-2 flex items-center justify-between">
                         <span className="text-xs font-semibold text-slate-900">
                           Status Updates
@@ -806,7 +806,7 @@ export default function App() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl px-3.5 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto max-w-[1440px] px-3.5 py-5 sm:px-6 sm:py-6 lg:px-8">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
             <div className="min-w-0 lg:col-span-9">
               <Suspense fallback={<div className="rounded-2xl border border-slate-200/80 bg-white/90 p-8 text-center text-sm text-slate-500 shadow-sm">Loading section...</div>}>
@@ -859,7 +859,7 @@ export default function App() {
               )}
               </Suspense>
             </div>
-            <aside className="min-w-0 lg:col-span-3 lg:sticky lg:top-28">
+            <aside className="min-w-0 lg:col-span-3 lg:sticky lg:top-28 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
               <AnnouncementPanel
                 isDeanUnlocked={Boolean(unlockedDepts.DEAN)}
                 deanName={userProfile?.name || DEPARTMENTS.DEAN?.pocName}
