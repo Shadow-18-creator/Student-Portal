@@ -39,6 +39,20 @@ const UserProfileSection = lazy(() =>
 
 const NOTIFS_KEY = "student_portal_notifications";
 
+const SECONDARY_TABS = [
+  { key: "LEADERBOARD", icon: "🏆", label: "Leaderboard" },
+  { key: "ANALYTICS", icon: "📊", label: "Analytics" },
+  { key: "PROFILE", icon: "👤", label: "Profile" },
+];
+
+function navTabClass(isActive, activeText = "text-indigo-700") {
+  return `inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all ${
+    isActive
+      ? `bg-white ${activeText} shadow-sm ring-1 ring-slate-200/80`
+      : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+  }`;
+}
+
 function sendBrowserNotification(title, body) {
   try {
     if (typeof Notification !== "undefined" && Notification.permission === "granted") {
@@ -407,6 +421,35 @@ export default function App() {
 
   const backgroundLayer = null;
 
+  const sharedModals = (
+    <Suspense fallback={null}>
+      <EmergencyModal
+        isOpen={showEmergencyModal}
+        userPhone={userProfile?.phoneNumber}
+        onClose={() => setShowEmergencyModal(false)}
+      />
+      <UserProfileModal
+        isOpen={showProfileModal}
+        authUser={authUser}
+        userProfile={userProfile}
+        tickets={tickets}
+        onProfileUpdated={(updated) => setUserProfile(updated)}
+        onClose={() => setShowProfileModal(false)}
+      />
+    </Suspense>
+  );
+
+  const floatingEmergencyBtn = (
+    <button
+      type="button"
+      onClick={() => setShowEmergencyModal(true)}
+      className="fixed top-3 right-3 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-300 bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-rose-700 sm:top-4 sm:right-4"
+    >
+      <span>🚨</span>
+      <span>Emergency Helplines</span>
+    </button>
+  );
+
   // 1. Auth Loading
   if (authUser === undefined || (authUser && userProfile === undefined)) {
     return (
@@ -421,75 +464,23 @@ export default function App() {
     );
   }
 
-  // 2. Not Signed In -> Login
-  if (!authUser) {
+  // 2. Not Signed In -> Login / 3. First-Time User -> Profile Setup
+  if (!authUser || !userProfile) {
     return (
       <div className="relative min-h-screen text-slate-800">
         {backgroundLayer}
         <div className="relative z-10 pt-14 sm:pt-0">
-          <AuthGate />
+          {!authUser ? (
+            <AuthGate />
+          ) : (
+            <ProfileSetup
+              authUser={authUser}
+              onProfileSaved={(profile) => setUserProfile(profile)}
+            />
+          )}
         </div>
-      <button
-        type="button"
-        onClick={() => setShowEmergencyModal(true)}
-        className="fixed top-3 right-3 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-300 bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-rose-700 sm:top-4 sm:right-4"
-      >
-        <span>🚨</span>
-        <span>Emergency Helplines</span>
-      </button>
-      <Suspense fallback={null}>
-      <EmergencyModal
-        isOpen={showEmergencyModal}
-        userPhone={userProfile?.phoneNumber}
-        onClose={() => setShowEmergencyModal(false)}
-      />
-      <UserProfileModal
-        isOpen={showProfileModal}
-        authUser={authUser}
-        userProfile={userProfile}
-        tickets={tickets}
-        onProfileUpdated={(updated) => setUserProfile(updated)}
-        onClose={() => setShowProfileModal(false)}
-      />
-      </Suspense>
-      </div>
-    );
-  }
-
-  // 3. First-Time User -> Profile Setup
-  if (!userProfile) {
-    return (
-      <div className="relative min-h-screen text-slate-800">
-        {backgroundLayer}
-        <div className="relative z-10 pt-14 sm:pt-0">
-          <ProfileSetup
-            authUser={authUser}
-            onProfileSaved={(profile) => setUserProfile(profile)}
-          />
-        </div>
-      <button
-        type="button"
-        onClick={() => setShowEmergencyModal(true)}
-        className="fixed top-3 right-3 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-300 bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-rose-700 sm:top-4 sm:right-4"
-      >
-        <span>🚨</span>
-        <span>Emergency Helplines</span>
-      </button>
-      <Suspense fallback={null}>
-      <EmergencyModal
-        isOpen={showEmergencyModal}
-        userPhone={userProfile?.phoneNumber}
-        onClose={() => setShowEmergencyModal(false)}
-      />
-      <UserProfileModal
-        isOpen={showProfileModal}
-        authUser={authUser}
-        userProfile={userProfile}
-        tickets={tickets}
-        onProfileUpdated={(updated) => setUserProfile(updated)}
-        onClose={() => setShowProfileModal(false)}
-      />
-      </Suspense>
+        {floatingEmergencyBtn}
+        {sharedModals}
       </div>
     );
   }
@@ -710,44 +701,17 @@ export default function App() {
                   </span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("LEADERBOARD")}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all ${
-                    activeTab === "LEADERBOARD"
-                      ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/80"
-                      : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
-                  }`}
-                >
-                  <span>🏆</span>
-                  <span>Leaderboard</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("ANALYTICS")}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all ${
-                    activeTab === "ANALYTICS"
-                      ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/80"
-                      : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
-                  }`}
-                >
-                  <span>📊</span>
-                  <span>Analytics</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("PROFILE")}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all ${
-                    activeTab === "PROFILE"
-                      ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/80"
-                      : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
-                  }`}
-                >
-                  <span>👤</span>
-                  <span>Profile</span>
-                </button>
+                {SECONDARY_TABS.map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setActiveTab(tab.key)}
+                    className={navTabClass(activeTab === tab.key)}
+                  >
+                    <span>{tab.icon}</span>
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
 
                 <button
                   type="button"
@@ -777,11 +741,7 @@ export default function App() {
                       key={dept.key}
                       type="button"
                       onClick={() => setActiveTab(dept.key)}
-                      className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all ${
-                        isActive
-                          ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/80"
-                          : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
-                      }`}
+                      className={navTabClass(isActive, "text-slate-900")}
                     >
                       <span aria-label={isUnlocked ? "Unlocked" : "Locked"}>
                         {isUnlocked ? "🔓" : "🔒"}
@@ -869,21 +829,7 @@ export default function App() {
           </div>
         </main>
       </div>
-      <Suspense fallback={null}>
-      <EmergencyModal
-        isOpen={showEmergencyModal}
-        userPhone={userProfile?.phoneNumber}
-        onClose={() => setShowEmergencyModal(false)}
-      />
-      <UserProfileModal
-        isOpen={showProfileModal}
-        authUser={authUser}
-        userProfile={userProfile}
-        tickets={tickets}
-        onProfileUpdated={(updated) => setUserProfile(updated)}
-        onClose={() => setShowProfileModal(false)}
-      />
-      </Suspense>
+      {sharedModals}
     </div>
   );
 }
