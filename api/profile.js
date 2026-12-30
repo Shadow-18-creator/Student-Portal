@@ -1,6 +1,7 @@
 import { getServiceSupabase, verifyFirebaseToken } from "./_auth.js";
 
 export default async function handler(req, res) {
+  if (req.method === "OPTIONS") return res.status(200).end();
   let verified;
   try {
     verified = await verifyFirebaseToken(req);

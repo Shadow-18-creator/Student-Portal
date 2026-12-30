@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { getFirebaseAuthHeaders } from "../firebase.js";
+import { apiUrl } from "../utils/apiBase.js";
 import { SEVERITY_STYLES, formatRelativeTime } from "../utils/ticketStyles.js";
 
 export default function SmsIntakePanel({ department, adminAuth }) {
@@ -29,7 +30,7 @@ export default function SmsIntakePanel({ department, adminAuth }) {
     try {
       const headers = await getFirebaseAuthHeaders();
       const res = await fetch(
-        `/api/sms-intake?deptKey=${encodeURIComponent(adminAuth.deptKey)}`,
+        apiUrl(`/api/sms-intake?deptKey=${encodeURIComponent(adminAuth.deptKey)}`),
         {
           method: "GET",
           headers: {
@@ -63,7 +64,7 @@ export default function SmsIntakePanel({ department, adminAuth }) {
     setActionMsg("");
     try {
       const headers = await getFirebaseAuthHeaders();
-      const res = await fetch("/api/sms-intake", {
+      const res = await fetch(apiUrl("/api/sms-intake"), {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -99,7 +100,7 @@ export default function SmsIntakePanel({ department, adminAuth }) {
     setUnverifiedPromptId("");
     try {
       const headers = await getFirebaseAuthHeaders();
-      const res = await fetch("/api/sms-intake", {
+      const res = await fetch(apiUrl("/api/sms-intake"), {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -144,7 +145,7 @@ export default function SmsIntakePanel({ department, adminAuth }) {
     setRaisedResult(null);
     try {
       const headers = await getFirebaseAuthHeaders();
-      const res = await fetch("/api/sms-intake", {
+      const res = await fetch(apiUrl("/api/sms-intake"), {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -194,7 +195,7 @@ export default function SmsIntakePanel({ department, adminAuth }) {
     setError("");
     try {
       const headers = await getFirebaseAuthHeaders();
-      const res = await fetch("/api/sms-intake", {
+      const res = await fetch(apiUrl("/api/sms-intake"), {
         method: "POST",
         headers,
         body: JSON.stringify({

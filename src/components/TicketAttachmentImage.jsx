@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getFirebaseAuthHeaders } from "../firebase.js";
+import { apiUrl } from "../utils/apiBase.js";
 
 // In-memory cache of short-lived signed URLs keyed by storagePath
 const signedUrlCache = new Map();
@@ -46,7 +47,7 @@ export default function TicketAttachmentImage({
     (async () => {
       try {
         const headers = await getFirebaseAuthHeaders();
-        const res = await fetch("/api/attachments", {
+        const res = await fetch(apiUrl("/api/attachments"), {
           method: "POST",
           headers,
           body: JSON.stringify({ path: storagePath }),

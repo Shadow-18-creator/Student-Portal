@@ -1,0 +1,8 @@
+{
+  "appId": "com.college.studentportal",
+  "appName": "Student Portal",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

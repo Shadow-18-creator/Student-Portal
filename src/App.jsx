@@ -20,6 +20,7 @@ import AuthGate from "./components/AuthGate.jsx";
 import ProfileSetup from "./components/ProfileSetup.jsx";
 import StudentPortal from "./components/StudentPortal.jsx";
 import AnnouncementPanel from "./components/AnnouncementPanel.jsx";
+import { apiUrl } from "./utils/apiBase.js";
 const DepartmentSection = lazy(() => import("./components/DepartmentSection.jsx"));
 const LeaderboardSection = lazy(() => import("./components/LeaderboardSection.jsx"));
 const AnalyticsSection = lazy(() => import("./components/AnalyticsSection.jsx"));
@@ -212,7 +213,7 @@ export default function App() {
       if (typeof navigator === "undefined" || navigator.onLine) {
         getFirebaseAuthHeaders()
           .then((headers) =>
-            fetch("/api/alert", {
+            fetch(apiUrl("/api/alert"), {
               method: "POST",
               headers,
               body: JSON.stringify({

@@ -114,6 +114,7 @@ function buildStandardTicketRow({
 }
 
 export default async function handler(req, res) {
+  if (req.method === "OPTIONS") return res.status(200).end();
   const supabase = getServiceSupabase();
 
   // Parse URL-encoded Twilio webhook body if delivered as raw string

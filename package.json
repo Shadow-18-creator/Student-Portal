@@ -1,32 +1,35 @@
 {
-    "name":  "project-of-query-raising-and-segregation",
-    "version":  "1.0.0",
-    "description":  "",
-    "main":  "classifier.js",
-    "scripts":  {
-                    "dev":  "vite",
-                    "build":  "vite build",
-                    "preview":  "vite preview",
-                    "test":  "vitest run"
-                },
-    "keywords":  [
-
-                 ],
-    "type":  "module",
-    "dependencies":  {
-                         "@supabase/supabase-js":  "^2.120.0",
-                         "firebase":  "^13.5.0",
-                         "jose":  "^6.3.1",
-                         "react":  "^19.3.1",
-                         "react-dom":  "^19.3.1"
-                     },
-    "devDependencies":  {
-                            "@tailwindcss/vite":  "^4.3.5",
-                            "@vitejs/plugin-react":  "^6.3.1",
-                            "tailwindcss":  "^4.3.5",
-                            "vite":  "^8.4.2",
-                            "vite-plugin-pwa":  "^2.0.0",
-                            "vitest":  "^5.1.2"
-                        },
-    "private":  true
+    "name": "project-of-query-raising-and-segregation",
+    "version": "1.0.0",
+    "description": "",
+    "main": "classifier.js",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "preview": "vite preview",
+        "test": "vitest run",
+        "cap:sync": "npm run build && npx cap sync android",
+        "cap:open": "npx cap open android"
+    },
+    "keywords": [],
+    "type": "module",
+    "dependencies": {
+        "@capacitor/android": "^9.2.1",
+        "@capacitor/core": "^9.2.1",
+        "@supabase/supabase-js": "^2.120.0",
+        "firebase": "^13.5.0",
+        "jose": "^6.3.1",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1"
+    },
+    "devDependencies": {
+        "@capacitor/cli": "^9.2.1",
+        "@tailwindcss/vite": "^4.3.5",
+        "@vitejs/plugin-react": "^6.3.1",
+        "tailwindcss": "^4.3.5",
+        "vite": "^8.4.2",
+        "vite-plugin-pwa": "^2.0.0",
+        "vitest": "^5.1.2"
+    },
+    "private": true
 }

@@ -25,6 +25,7 @@ function sanitizeAttachment(att) {
 }
 
 export default async function handler(req, res) {
+  if (req.method === "OPTIONS") return res.status(200).end();
   let verified;
   try {
     verified = await verifyFirebaseToken(req);

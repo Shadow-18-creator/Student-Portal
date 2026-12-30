@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { DEPARTMENTS } from "../../department.js";
 import { getFirebaseAuthHeaders } from "../firebase.js";
+import { apiUrl } from "../utils/apiBase.js";
 import { formatRelativeTime } from "../utils/ticketStyles.js";
 
 const CACHE_KEY = "student_portal_announcements_cache";
@@ -36,7 +37,7 @@ export default function AnnouncementPanel({
     }
     try {
       const headers = await getFirebaseAuthHeaders();
-      const res = await fetch("/api/announcements", { method: "GET", headers });
+      const res = await fetch(apiUrl("/api/announcements"), { method: "GET", headers });
       const json = await res.json().catch(() => ({}));
       if (res.ok && Array.isArray(json.announcements)) {
         setAnnouncements(json.announcements);
@@ -66,7 +67,7 @@ export default function AnnouncementPanel({
     setError("");
     try {
       const headers = await getFirebaseAuthHeaders();
-      const res = await fetch("/api/announcements", {
+      const res = await fetch(apiUrl("/api/announcements"), {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -111,7 +112,7 @@ export default function AnnouncementPanel({
     setError("");
     try {
       const headers = await getFirebaseAuthHeaders();
-      const res = await fetch("/api/announcements", {
+      const res = await fetch(apiUrl("/api/announcements"), {
         method: "DELETE",
         headers,
         body: JSON.stringify({

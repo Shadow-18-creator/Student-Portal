@@ -14,6 +14,7 @@ import {
 import { INITIAL_TICKETS } from "../department.js";
 import { idbDeleteOutbox, idbGetAllOutbox, idbPutOutbox, idbSetMeta, registerBackgroundSync } from "./utils/offlineIdb.js";
 import { decryptLocalJson, encryptLocalJson } from "./utils/localCrypto.js";
+import { apiUrl } from "./utils/apiBase.js";
 import {
   createSupabaseTicket,
   fetchDepartmentPhones,
@@ -123,7 +124,7 @@ async function apiRequest(path, method, body) {
     typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
   try {
-    const res = await fetch(path, {
+    const res = await fetch(apiUrl(path), {
       method,
       headers,
       signal: controller?.signal,
