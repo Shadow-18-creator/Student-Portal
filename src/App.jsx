@@ -480,6 +480,9 @@ export default function App() {
           )}
         </div>
         {floatingEmergencyBtn}
+        <footer className="relative z-10 py-4 text-center text-xs text-slate-500">
+          <p>© 2026–2027 Devansh Sharma. All rights reserved.</p>
+        </footer>
         {sharedModals}
       </div>
     );
@@ -828,6 +831,12 @@ export default function App() {
             </aside>
           </div>
         </main>
+
+        <footer className="border-t border-slate-200/80 bg-white/70 py-4 text-center text-xs text-slate-500">
+          <div className="mx-auto max-w-[1440px] px-3.5 sm:px-6 lg:px-8">
+            <p>© 2026–2027 Devansh Sharma. All rights reserved.</p>
+          </div>
+        </footer>
       </div>
       {sharedModals}
     </div>
