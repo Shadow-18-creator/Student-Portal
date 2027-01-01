@@ -90,6 +90,13 @@ In a college campus, students shouldn't have to figure out which office handles 
 ├── public/
 │   ├── robots.txt              # Crawler rules (allows /, disallows /api/) & sitemap link
 │   └── sitemap.xml             # Canonical XML sitemap for search engines
+├── tests/
+│   ├── classifier.test.js      # AI & offline classifier unit tests (6 tests)
+│   ├── utils.test.js           # SLA, leaderboard, SMS, emergency & apiUrl unit tests (9 tests)
+│   ├── api.test.js             # API auth, validation, rate-limit & SMS webhook tests (20 tests)
+│   ├── security.test.js        # Constant-time auth, security headers & SEO tests (4 tests)
+│   ├── load/crashtest.js       # Grafana k6 spike test (0 -> 2,000 VUs in 10s)
+│   └── reports/                # Saved Vitest, security & k6 spike test reports
 ├── android/                    # Capacitor Android Studio project & Gradle build
 ├── capacitor.config.json       # Capacitor config (com.college.studentportal, webDir: dist)
 ├── classifier.js               # 5-stage AI + weighted offline Smart Rule Engine
@@ -122,7 +129,7 @@ In a college campus, students shouldn't have to figure out which office handles 
    npm run dev
    ```
    *(For full `/api/*` serverless testing locally, run `npx vercel dev`.)*
-5. **Run automated tests (3/3 suites, 35/35 tests passing across `tests/`):**
+5. **Run automated tests (4/4 suites, 39/39 tests passing across `tests/`):**
    ```bash
    npm test
    ```
@@ -135,3 +142,14 @@ In a college campus, students shouldn't have to figure out which office handles 
    ```bash
    .\gradlew.bat assembleDebug
    ```
+
+---
+
+## Test & Load-Test Reports
+
+- **Automated Test & Security Report:** [tests/reports/test-and-security-report.md](./tests/reports/test-and-security-report.md)
+  - **Vitest (`npm test`):** `4/4` test files passed (`39/39` tests across `classifier`, `utils`, `api`, and `security`).
+  - **Dependency Audit (`npm audit --omit=dev`):** `0` runtime vulnerabilities.
+- **Grafana k6 Spike Test Report (2,000 VUs):** [tests/reports/k6-spike-test-report.md](./tests/reports/k6-spike-test-report.md)
+  - **Profile:** `0 → 2,000 VUs` in `10s`, sustained `2,000 VUs` for `20s` against local Vite preview (`http://127.0.0.1:4173`).
+  - **Results:** `54,476` HTTP requests (`1,331.57 req/s`), `0.00%` failed (`0 / 54,476`), `100.00%` checks passed (`108,952 / 108,952`), `p(95) = 437.39ms` (threshold `< 2000ms`).
